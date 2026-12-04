@@ -1,289 +1,202 @@
-﻿# ClientIQ - Enterprise CRM with AI Agents
+# ClientIQ
 
-## Setup Guide
-# ClientIQ — Enterprise Multi-Agent Hybrid RAG Intelligence Platform
+ClientIQ is a CRM and customer-success application that combines account data, customer communications, analytics, and AI-assisted search in one interface. It includes a FastAPI backend, a browser-based frontend, a TiDB-compatible relational database, and an optional Pinecone-backed document search pipeline.
 
-![ClientIQ](https://img.shields.io/badge/ClientIQ-v1.0.0-388bfd?style=flat-square)
-![Python](https://img.shields.io/badge/Python-3.10+-blue?style=flat-square)
-![LangGraph](https://img.shields.io/badge/LangGraph-0.1.1-green?style=flat-square)
-![FastAPI](https://img.shields.io/badge/FastAPI-0.111-teal?style=flat-square)
-![License](https://img.shields.io/badge/License-MIT-gray?style=flat-square)
+## What it does
 
-ClientIQ is a production-grade, agentic AI platform for enterprise sales and customer success teams. It combines **Hybrid RAG**, **LangGraph multi-agent orchestration**, **TiDB structured storage**, and **Pinecone vector retrieval** to deliver contextual business intelligence.
+- Manage client accounts, contacts, contracts, opportunities, support tickets, emails, meetings, and calls.
+- Ask natural-language questions about CRM records and customer communications.
+- Route questions through a LangGraph workflow with compliance, SQL, retrieval, analytics, sentiment, churn-risk, recommendations, knowledge-graph, and citation agents as needed.
+- Search indexed communications and contract text using BGE embeddings, Pinecone similarity search, and BM25 reranking.
+- View account health, revenue, churn risk, sentiment, and relationship graph data.
+- Use the meeting-intelligence, email-draft, and voice assistant endpoints.
+- Manage users, roles, CRM records, and audit history through the admin interface.
 
----
+The repository includes synthetic data generators for local demos. The generated records are sample data, not real customer data.
 
-## Demo
+## Screenshots
 
-![ClientIQ Dashboard](demo/dashboard.png)
+| Dashboard | AI assistant | Client profile |
+| --- | --- | --- |
+| ![ClientIQ dashboard](demo/dashboard.png) | ![AI assistant](demo/Ai_assistant_page.png) | ![Client profile](demo/client_page.png) |
 
-| Login | AI Assistant | Clients |
-|-------|--------------|---------|
-| ![Login page](demo/login_page.png) | ![AI assistant page](demo/Ai_assistant_page.png) | ![Client page](demo/client_page.png) |
+| Login | Knowledge graph | Admin panel |
+| --- | --- | --- |
+| ![Login page](demo/login_page.png) | ![Knowledge graph](demo/knowledge_graph_page.png) | ![Admin panel](demo/admin_panel.png) |
 
-| Knowledge Graph | Admin Panel |
-|-----------------|-------------|
-| ![Knowledge graph page](demo/knowledge_graph_page.png) | ![Admin panel](demo/admin_panel.png) |
+## Architecture
 
----
-
-## Architecture Overview
-
-```
-User Query
+```text
+Browser UI
     │
     ▼
-┌─────────────────────────────────────────────────────────┐
-│                  FastAPI REST Backend                    │
-│                  /api/query  /api/analytics              │
-└───────────────────────┬─────────────────────────────────┘
-                        │
-                        ▼
-┌─────────────────────────────────────────────────────────┐
-│              LangGraph StateGraph Workflow               │
-│                                                         │
-│  [Supervisor] → [Compliance] → [CRM SQL]                │
-│                              → [Retrieval]              │
-│                              → [Memory]                 │
-│                              → [Sentiment]              │
-│                              → [Analytics]              │
-│                              → [Risk]                   │
-│                              → [Recommendation]         │
-│                              → [KnowledgeGraph]         │
-│                              → [Citation]               │
-│                              → [Final Synthesis]        │
-└──────────┬─────────────────────────┬────────────────────┘
-           │                         │
-    ┌──────▼──────┐           ┌──────▼──────┐
-    │   TiDB      │           │  Pinecone   │
-    │  (SQL/CRM)  │           │  (Vectors)  │
-    └─────────────┘           └─────────────┘
-           │                         │
-    ┌──────▼──────────────────────────▼──────┐
-    │              Groq LLM API               │
-    └────────────────────────────────────────┘
+FastAPI REST API ───── JWT authentication and role permissions
+    │
+    ▼
+LangGraph query workflow
+  ├── Supervisor and compliance
+  ├── CRM SQL and analytics ───────── SQLAlchemy ── TiDB
+  ├── Document retrieval ──────────── BGE embeddings ── Pinecone
+  │                                   └─ BM25 reranking
+  ├── Sentiment, churn risk, recommendations, and graph analysis
+  └── Citations and response synthesis ──────────── Groq API
 ```
 
----
+The supervisor selects agents based on the request. A query does not need to run every agent. The frontend is served by FastAPI from the `frontend/` directory.
 
-## Quick Start
+## Technology
 
-### Prerequisites
+| Area | Implementation |
+| --- | --- |
+| API | FastAPI, Uvicorn, Pydantic |
+| Agent orchestration | LangChain and LangGraph |
+| Relational data | TiDB / MySQL protocol, SQLAlchemy, aiomysql |
+| Document search | Pinecone, BAAI/bge-small-en-v1.5, BM25 reranking |
+| Language model | Groq chat completions API |
+| Churn prediction | scikit-learn Random Forest |
+| Sentiment | VADER and TextBlob |
+| Knowledge graph | NetworkX with frontend graph visualization |
+| Frontend | HTML, CSS, JavaScript, Chart.js |
+| Sample data | Python generators using Faker and project templates |
 
-| Tool | Version | Install |
-|------|---------|---------|
-| Python | 3.10+ | [python.org](https://python.org) |
-| Groq | API key | [console.groq.com](https://console.groq.com) |
-| TiDB | Cloud/Local | [tidbcloud.com](https://tidbcloud.com) |
-| Pinecone | Account | [pinecone.io](https://pinecone.io) |
+## Requirements
 
-### 1. Clone & Install
+- Docker with the Docker Compose plugin, for the included TiDB and API containers.
+- A Groq API key for LLM-powered assistant and response-generation features.
+- A Pinecone API key for document indexing and retrieval.
+- Python 3.10 or newer if running the backend directly on your machine.
+
+The API can start while external services are unavailable, but its health endpoint reports a degraded state and features that depend on those services will not work. The embedding model is downloaded on first use, so the first indexing or retrieval run needs network access.
+
+## Quick start with Docker Compose
+
+Run these commands from the repository root. Copy the example environment file, then add your Groq and Pinecone credentials if you want to use those features:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+On macOS or Linux, use `cp .env.example .env` instead. Edit `.env` and set at least `APP_SECRET_KEY` to a private local value. Set `GROQ_API_KEY` and `PINECONE_API_KEY` for AI generation and document search.
+
+Start TiDB and initialize its schema before starting the API:
 
 ```bash
-git clone https://github.com/your-org/clientiq.git
-cd clientiq
+docker compose up -d tidb
+docker compose run --rm tidb-init
+docker compose up --build -d clientiq-api
+```
 
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
+Load the synthetic demo records and, if Pinecone is configured, index the communications and contract documents:
+
+```bash
+docker compose exec clientiq-api python -m data_generation.seed_all
+docker compose exec clientiq-api python -m data_generation.embed_and_index
+```
+
+Open the application at [http://localhost:8000](http://localhost:8000). Interactive API documentation is at [http://localhost:8000/api/docs](http://localhost:8000/api/docs), and API health is at [http://localhost:8000/api/health](http://localhost:8000/api/health).
+
+To follow the API logs or stop the stack:
+
+```bash
+docker compose logs -f clientiq-api
+docker compose down
+```
+
+The database data is stored in the `tidb-data` Docker volume. To remove the containers and database volume, use `docker compose down -v`.
+
+## Run the backend locally
+
+You can run the API with Python while keeping TiDB in Docker. Start and initialize TiDB as shown above, then create a virtual environment and install the pinned dependencies:
+
+```powershell
+py -3.10 -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-For exact reproduction of the verified local environment, install from `requirements.lock` instead.
-
-### 2. Configure Environment
+For macOS or Linux, activate with `source .venv/bin/activate`. Make sure `.env` points to the local database (`TIDB_HOST=localhost`, `TIDB_PORT=4000`), then seed data and start the API:
 
 ```bash
-cp .env.example .env
-# Edit .env with your credentials:
-# TIDB_HOST, TIDB_USER, TIDB_PASSWORD
-# PINECONE_API_KEY
-# GROQ_API_KEY
-```
-
-### 3. Set Up Groq
-
-Create an API key in the Groq console and set `GROQ_API_KEY` in `.env`.
-The default hosted model is `llama-3.1-8b-instant`.
-
-### 4. Set Up TiDB Database
-
-```bash
-# Option A: TiDB Cloud (recommended)
-# Create a free cluster at tidbcloud.com and update .env
-
-# Option B: Local TiDB (via Docker)
-docker run -d --name tidb -p 4000:4000 pingcap/tidb:latest
-
-# Apply schema
-mysql -h $TIDB_HOST -P $TIDB_PORT -u $TIDB_USER -p$TIDB_PASSWORD < backend/database/schema.sql
-```
-
-### 5. Seed Synthetic Data
-
-```bash
-# Generate and load 50 enterprise accounts with full communications data
 python -m data_generation.seed_all
-
-# Outputs:
-#   50 companies, 200+ contacts
-#   1000+ emails, meetings, calls, tickets, contracts
-#   Health snapshots (6 months)
-#   Knowledge graph entities
-```
-
-### 6. Index Documents in Pinecone
-
-```bash
-# Chunk, embed, and upload all documents to Pinecone
 python -m data_generation.embed_and_index
-
-# This indexes:
-#   Emails, Meeting notes, Call transcripts
-#   Support tickets, Contract terms
+uvicorn backend.api.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-### 7. Launch the API
+The indexing step requires a configured Pinecone account and API key. If you are only setting up the database and interface, you can skip it; document retrieval will not have indexed content until indexing succeeds.
 
-```bash
-uvicorn backend.api.main:app --reload --port 8000
+## Demo accounts
 
-# API docs: http://localhost:8000/api/docs
-# Frontend: http://localhost:8000
+The data seeder creates these local demonstration accounts:
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Admin | `admin@clientiq.demo` | `admin123` |
+| Manager | `manager@clientiq.demo` | `manager123` |
+| Analyst | `analyst@clientiq.demo` | `analyst123` |
+| Viewer | `viewer@clientiq.demo` | `viewer123` |
+
+These credentials are for a local seeded demo only. Do not use them for a deployed instance.
+
+## API overview
+
+Protected routes use a bearer token returned by `POST /api/auth/login`. The complete request and response schemas are available in the interactive API docs.
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| `POST` | `/api/auth/login` | Authenticate and receive a JWT |
+| `GET` | `/api/auth/me` | Get the authenticated user profile |
+| `POST` | `/api/query/` | Run a natural-language CRM or document query |
+| `GET` | `/api/query/intents` | List supported query intents and agent routes |
+| `GET` | `/api/clients/` | List client accounts |
+| `GET` | `/api/clients/{company_id}` | Get an account profile |
+| `GET` | `/api/analytics/overview` | Get dashboard metrics |
+| `GET` | `/api/analytics/churn-risk` | Get churn-risk data |
+| `GET` | `/api/analytics/revenue-trend` | Get revenue trend data |
+| `GET` | `/api/analytics/sentiment-timeline` | Get sentiment history |
+| `GET` | `/api/analytics/health-distribution` | Get account health distribution |
+| `GET` | `/api/graph/` | Get knowledge-graph data |
+| `GET` | `/api/admin/audit-logs` | Read audit history, subject to permissions |
+| `POST` | `/api/assistants/meeting-intelligence` | Analyze meeting information |
+| `POST` | `/api/assistants/email-draft` | Draft an email |
+| `POST` | `/api/assistants/voice` | Use the voice assistant endpoint |
+| `GET` | `/api/health` | Check database and LLM connectivity |
+
+Client account routes also expose contacts, meetings, contracts, tickets, emails, and calls. The admin API includes user and role management and CRM record entry.
+
+## Repository layout
+
+```text
+backend/
+  agents/          Query agents and orchestration components
+  api/             FastAPI application and route modules
+  database/        SQLAlchemy models, connection, and schema.sql
+  graph/           LangGraph workflow, state, and intent routing
+  ml/              Churn and sentiment models
+  rag/             Chunking, embeddings, Pinecone, and hybrid retrieval
+  services/        Authentication, permissions, analytics, audit, and LLM client
+  utils/           Settings, logging, and helpers
+data_generation/   Synthetic CRM data and Pinecone indexing scripts
+demo/              Screenshots used in this README
+frontend/          HTML pages, JavaScript, and styles served by FastAPI
+models/            Local churn model artifacts (when generated or present)
+tests/             API, retrieval, routing, security, and workflow contract tests
+Dockerfile
+docker-compose.yml
+requirements.txt
 ```
 
----
+## Configuration
 
-## Demo Credentials
+Configuration is loaded from environment variables and `.env`. The available variables and defaults are documented in [`.env.example`](.env.example). Key settings include:
 
-| Role | Email | Password | Access |
-|------|-------|----------|--------|
-| Admin | admin@clientiq.demo | admin123 | Full |
-| Manager | manager@clientiq.demo | manager123 | CRM + Financials |
-| Analyst | analyst@clientiq.demo | analyst123 | CRM + Analytics |
-| Viewer | viewer@clientiq.demo | viewer123 | CRM Read-only |
+| Variable | Used for |
+| --- | --- |
+| `APP_SECRET_KEY` | Signing authentication tokens |
+| `TIDB_HOST`, `TIDB_PORT`, `TIDB_USER`, `TIDB_PASSWORD`, `TIDB_DATABASE` | Database connection |
+| `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_BASE_URL` | Hosted language model |
+| `PINECONE_API_KEY`, `PINECONE_INDEX_NAME` | Vector index and document retrieval |
+| `EMBEDDING_MODEL`, `EMBEDDING_DIMENSION` | Local text embeddings |
+| `CHUNK_SIZE`, `CHUNK_OVERLAP`, `TOP_K_RESULTS` | Retrieval behavior |
 
----
-
-## Project Structure
-
-```
-clientiq/
-├── backend/
-│   ├── agents/          # 11 LangGraph agents
-│   ├── graph/           # StateGraph workflow + router
-│   ├── api/             # FastAPI routes (6 routers)
-│   ├── database/        # TiDB schema, ORM models, connection
-│   ├── rag/             # Chunker, Embedder, Pinecone store, Hybrid retriever
-│   ├── services/        # LLM client, Auth, Audit, Graph
-│   ├── ml/              # Churn model, Sentiment model
-│   └── utils/           # Config, Logger, Helpers
-├── data_generation/     # Synthetic data + Pinecone indexer
-├── frontend/            # 7 HTML pages + static assets
-├── docs/                # Architecture docs
-├── requirements.txt
-├── .env.example
-└── docker-compose.yml
-```
-
----
-
-## Agent Pipeline
-
-| Phase | Agent | Responsibility |
-|-------|-------|----------------|
-| 1 | **Supervisor** | Query planning, intent classification, final synthesis |
-| 1 | **Compliance** | RBAC checks, PII filtering, governance |
-| 1 | **CRM SQL** | NL→SQL generation, TiDB execution |
-| 1 | **Retrieval** | Pinecone semantic search, hybrid retrieval |
-| 1 | **Citation** | Source attribution, confidence scoring |
-| 2 | **Memory** | Conversation history, entity context |
-| 2 | **Sentiment** | VADER + TextBlob sentiment analysis |
-| 2 | **Analytics** | KPI computation, revenue insights |
-| 3 | **Risk** | RandomForest churn prediction |
-| 3 | **Recommendation** | Next-best-action generation |
-| 3 | **Knowledge Graph** | Entity extraction, Cytoscape.js output |
-
----
-
-## Project Continuation Docs
-
-Use these before adding new ClientIQ 2.0 work:
-
-| File | Purpose |
-|------|---------|
-| `docs/PROJECT_CONTINUATION_GUIDE.md` | roadmap crosswalk, execution gates, and next work order |
-| `docs/SRS.md` | software requirements matched to the 2.0 TODO |
-| `docs/PREREQUISITES.md` | all setup prerequisites and environment variables |
-| `docs/PROMPT_PIPELINE.md` | canonical prompt and agent pipeline |
-| `docs/SKILLS_AND_AGENTS.md` | required skills, agent inventory, and OOP rules |
-| `docs/VERSION_SYNC.md` | synchronized version, model, and dependency contract |
-| `docs/GOVERNANCE_AND_OPERATIONS.md` | security, data/model governance, audit, observability, approvals, recovery |
-| `docs/EVALUATION_AND_SUCCESS_METRICS.md` | RAG evaluation, KPI definitions, ML metrics, business success metrics |
-
----
-
-## API Reference
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/auth/login` | Authenticate and get JWT |
-| POST | `/api/query/` | Run AI query through agent pipeline |
-| GET  | `/api/analytics/overview` | Dashboard KPIs |
-| GET  | `/api/analytics/churn-risk` | Churn risk list |
-| GET  | `/api/analytics/revenue-trend` | Revenue over time |
-| GET  | `/api/clients/` | List all clients |
-| GET  | `/api/clients/{id}` | Client full profile |
-| GET  | `/api/graph/` | Cytoscape.js graph data |
-| GET  | `/api/admin/audit-logs` | Audit trail |
-| GET  | `/api/health` | System health check |
-
-Full interactive docs at `/api/docs`
-
----
-
-## Tech Stack
-
-| Layer | Technology |
-|-------|------------|
-| LLM | Groq API |
-| Agent Framework | LangChain + LangGraph |
-| Vector DB | Pinecone |
-| Relational DB | TiDB (MySQL-compatible) |
-| ORM | SQLAlchemy (async) |
-| API | FastAPI + Uvicorn |
-| Embeddings | BAAI/bge-small-en-v1.5 |
-| ML | scikit-learn (RandomForest) |
-| Sentiment | VADER + TextBlob |
-| Knowledge Graph | NetworkX + Cytoscape.js |
-| Frontend | HTML5 + CSS3 + Chart.js |
-| Data Generation | Faker + custom templates |
-
----
-
-## Docker Deployment
-
-```bash
-docker-compose up --build
-# App at http://localhost:8000
-# API docs at http://localhost:8000/api/docs
-```
-
----
-
-## Research & Portfolio Use
-
-This project demonstrates:
-- **Multi-agent AI orchestration** with LangGraph StateGraph
-- **Hybrid RAG** combining dense vector search + structured SQL
-- **Enterprise RBAC** and compliance agent patterns
-- **ML-based churn prediction** with feature engineering
-- **Knowledge graph construction** from unstructured text
-- **Production FastAPI** architecture with async ORM
-
-Suitable for: Final year project · AI portfolio · Enterprise AI demos · Research publication · Technical interviews
-
----
-
-## License
-
-MIT License — free to use for educational and portfolio purposes.
+For local TiDB, the example uses `localhost:4000`. Docker Compose configures the API container to connect to the `tidb` service on the Compose network.
