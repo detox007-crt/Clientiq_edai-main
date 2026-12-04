@@ -54,7 +54,7 @@
     .voice-control-btn.secondary { border-color:var(--border); background:rgba(255,255,255,.04); color:var(--text-secondary); }
     @media(max-width:850px) {
       .assistant-page { grid-template-columns:1fr!important; }
-      .assistant-page .sidebar { display:none; }
+      .assistant-page .sidebar { height:calc(100vh - var(--topbar-h)); }
       .assistant-workspace { grid-template-columns:1fr!important; grid-template-rows:minmax(0,1fr) 12px minmax(180px,var(--assistant-panel-height)); }
       .assistant-splitter { border:0; border-top:1px solid var(--border); border-bottom:1px solid var(--border); cursor:row-resize; }
       .assistant-splitter::after { width:42px; height:3px; }
@@ -94,7 +94,7 @@
   </style>
 </head>
 <body>
-<div class="app-shell assistant-page" style="display:grid;grid-template-columns:var(--sidebar-w) 1fr">
+<div class="app-shell assistant-page">
   <header class="topbar">
     <div class="brand"><div class="brand-icon">IQ</div>Client<span>IQ</span></div>
     <div style="font-size:.875rem;color:var(--text-secondary);margin-left:8px">/ AI Assistant</div>

@@ -104,6 +104,10 @@ const MeetingAPI = {
   intelligence: (meetingId) => post('/assistants/meeting-intelligence', { meeting_id: meetingId }),
 };
 
+const EmailAPI = {
+  draft: (body) => post('/assistants/email-draft', body),
+};
+
 // ── Knowledge Graph ───────────────────────────────────────────────────────────
 
 const GraphAPI = {

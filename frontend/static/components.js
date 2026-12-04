@@ -185,6 +185,136 @@ function highlightActiveNav() {
   });
 }
 
+function initNavigationPanel() {
+  const shell = document.querySelector('.app-shell');
+  const sidebar = shell?.querySelector('.sidebar');
+  const topbar = shell?.querySelector('.topbar');
+  if (!shell || !sidebar || !topbar) return;
+
+  const WIDTH_KEY = 'clientiq-sidebar-width';
+  const COLLAPSED_KEY = 'clientiq-sidebar-collapsed';
+  const mobileQuery = window.matchMedia('(max-width: 900px)');
+  let width = 240;
+  let collapsed = false;
+  try {
+    const storedWidth = Number(localStorage.getItem(WIDTH_KEY));
+    if (Number.isFinite(storedWidth) && storedWidth > 0) width = storedWidth;
+    collapsed = localStorage.getItem(COLLAPSED_KEY) === 'true';
+  } catch (_) {}
+
+  if (!sidebar.id) sidebar.id = 'app-navigation';
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'topbar-btn nav-toggle';
+  toggle.textContent = '☰';
+  toggle.setAttribute('aria-controls', sidebar.id);
+  topbar.insertBefore(toggle, topbar.firstChild);
+
+  const handle = document.createElement('div');
+  handle.className = 'sidebar-resize-handle';
+  handle.setAttribute('role', 'separator');
+  handle.setAttribute('aria-label', 'Resize navigation panel');
+  handle.setAttribute('aria-orientation', 'vertical');
+  handle.tabIndex = 0;
+  sidebar.appendChild(handle);
+
+  const backdrop = document.createElement('button');
+  backdrop.type = 'button';
+  backdrop.className = 'sidebar-backdrop';
+  backdrop.setAttribute('aria-label', 'Close navigation');
+  document.body.appendChild(backdrop);
+
+  function save(key, value) {
+    try { localStorage.setItem(key, String(value)); } catch (_) {}
+  }
+
+  function setWidth(value, persist = false) {
+    const max = Math.max(240, Math.min(360, window.innerWidth - 520));
+    width = Math.round(Math.max(180, Math.min(max, value)));
+    shell.style.setProperty('--sidebar-w', `${width}px`);
+    handle.setAttribute('aria-valuemin', '180');
+    handle.setAttribute('aria-valuemax', String(max));
+    handle.setAttribute('aria-valuenow', String(width));
+    handle.setAttribute('aria-valuetext', `Navigation panel width ${width} pixels`);
+    if (persist) save(WIDTH_KEY, width);
+  }
+
+  function closeMobile() {
+    sidebar.classList.remove('open');
+    document.body.classList.remove('sidebar-open');
+    toggle.setAttribute('aria-expanded', 'false');
+  }
+
+  function syncMode() {
+    const isMobile = mobileQuery.matches;
+    shell.classList.toggle('sidebar-collapsed', collapsed && !isMobile);
+    if (!isMobile) closeMobile();
+    toggle.setAttribute('aria-label', isMobile
+      ? (sidebar.classList.contains('open') ? 'Close navigation' : 'Open navigation')
+      : (collapsed ? 'Expand navigation' : 'Collapse navigation'));
+    toggle.setAttribute('aria-expanded', String(isMobile ? sidebar.classList.contains('open') : !collapsed));
+  }
+
+  setWidth(width);
+  syncMode();
+  toggle.addEventListener('click', () => {
+    if (mobileQuery.matches) {
+      const open = !sidebar.classList.contains('open');
+      sidebar.classList.toggle('open', open);
+      document.body.classList.toggle('sidebar-open', open);
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+    } else {
+      collapsed = !collapsed;
+      save(COLLAPSED_KEY, collapsed);
+      syncMode();
+    }
+  });
+  backdrop.addEventListener('click', closeMobile);
+  sidebar.querySelectorAll('.nav-item').forEach(link => link.addEventListener('click', closeMobile));
+  window.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && mobileQuery.matches) closeMobile();
+  });
+  mobileQuery.addEventListener?.('change', syncMode);
+
+  let resizing = false;
+  handle.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || (mobileQuery.matches && !sidebar.classList.contains('open'))) return;
+    resizing = true;
+    handle.classList.add('dragging');
+    document.body.classList.add('sidebar-resizing');
+    handle.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  });
+  handle.addEventListener('pointermove', event => {
+    if (!resizing) return;
+    setWidth(event.clientX - shell.getBoundingClientRect().left);
+  });
+  function finishResize() {
+    if (!resizing) return;
+    resizing = false;
+    handle.classList.remove('dragging');
+    document.body.classList.remove('sidebar-resizing');
+    save(WIDTH_KEY, width);
+  }
+  handle.addEventListener('pointerup', finishResize);
+  handle.addEventListener('pointercancel', finishResize);
+  handle.addEventListener('lostpointercapture', finishResize);
+  handle.addEventListener('keydown', event => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const max = Number(handle.getAttribute('aria-valuemax'));
+    const next = event.key === 'Home' ? 180
+      : event.key === 'End' ? max
+        : width + (event.key === 'ArrowRight' ? 16 : -16);
+    setWidth(next, true);
+  });
+  window.addEventListener('resize', () => setWidth(width));
+}
+
+highlightActiveNav();
+initNavigationPanel();
+
 // ── Metric Card Builder ───────────────────────────────────────────────────────
 
 function setMetric(id, value, delta, deltaUp) {
