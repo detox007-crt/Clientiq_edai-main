@@ -90,7 +90,7 @@ const AnalyticsAPI = {
 // ── Clients ───────────────────────────────────────────────────────────────────
 
 const ClientsAPI = {
-  list:      (search, tier)  => get('/clients/', { ...(search ? { search } : {}), ...(tier ? { tier } : {}) }),
+  list:      (search, tier, limit = 50) => get('/clients/', { ...(search ? { search } : {}), ...(tier ? { tier } : {}), limit }),
   get:       (id)            => get(`/clients/${id}`),
   contacts:  (id)            => get(`/clients/${id}/contacts`),
   meetings:  (id)            => get(`/clients/${id}/meetings`),
@@ -106,6 +106,7 @@ const MeetingAPI = {
 
 const EmailAPI = {
   draft: (body) => post('/assistants/email-draft', body),
+  send: (body) => post('/assistants/email-send', body),
 };
 
 // ── Knowledge Graph ───────────────────────────────────────────────────────────

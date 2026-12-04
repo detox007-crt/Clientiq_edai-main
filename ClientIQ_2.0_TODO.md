@@ -347,17 +347,17 @@ Examples:
 
 # 13. AI Email Assistant
 
-- [ ] Generate follow-up emails
-- [ ] Customer-context retrieval
-- [ ] Personalized email generation
-- [ ] Renewal email
-- [ ] Sales email
-- [ ] Support response
-- [ ] Meeting follow-up
-- [ ] Tone selection
-- [ ] Length selection
-- [ ] Human approval before sending
-- [ ] Email history
+- [x] Generate follow-up emails
+- [x] Customer-context retrieval from recent CRM emails, meetings, tickets, contracts, and opportunities when permitted
+- [x] Personalized email generation using selected client context
+- [x] Renewal email
+- [x] Sales email
+- [x] Support response
+- [x] Meeting follow-up
+- [x] Tone selection
+- [x] Length selection
+- [x] Human review and final confirmation before sending through configured SMTP
+- [x] Recent draft history saved in the current browser
 
 ---
 
@@ -698,7 +698,7 @@ Example:
 ## P1 — Major Project Differentiators
 - [ ] Sales Forecasting
 - [ ] Meeting Intelligence
-- [ ] AI Email Assistant
+- [x] AI Email Assistant
 - [ ] RAG Evaluation
 - [ ] Enterprise Security
 - [ ] Customer Health Score

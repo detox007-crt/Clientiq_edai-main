@@ -107,6 +107,17 @@ services:
       GROQ_BASE_URL:     ${GROQ_BASE_URL:-https://api.groq.com/openai/v1}
       GROQ_MODEL:        ${GROQ_MODEL:-llama-3.1-8b-instant}
 
+      # Outbound email (SMTP)
+      SMTP_HOST: "${SMTP_HOST:-}"
+      SMTP_PORT: "${SMTP_PORT:-587}"
+      SMTP_USERNAME: "${SMTP_USERNAME:-}"
+      SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
+      SMTP_FROM_EMAIL: "${SMTP_FROM_EMAIL:-}"
+      SMTP_FROM_NAME: "${SMTP_FROM_NAME:-ClientIQ}"
+      SMTP_USE_SSL: "${SMTP_USE_SSL:-false}"
+      SMTP_USE_STARTTLS: "${SMTP_USE_STARTTLS:-true}"
+      SMTP_TIMEOUT_SECONDS: "${SMTP_TIMEOUT_SECONDS:-20}"
+
       # Embeddings
       EMBEDDING_MODEL:    BAAI/bge-small-en-v1.5
       EMBEDDING_DIMENSION: "384"

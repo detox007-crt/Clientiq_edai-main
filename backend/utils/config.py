@@ -42,6 +42,17 @@ class Settings(BaseSettings):
     groq_base_url: str = "https://api.groq.com/openai/v1"
     groq_model: str = "llama-3.1-8b-instant"
 
+    # -- Outbound email (SMTP) -----------------------------------------------
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from_email: str = ""
+    smtp_from_name: str = "ClientIQ"
+    smtp_use_ssl: bool = False
+    smtp_use_starttls: bool = True
+    smtp_timeout_seconds: int = 20
+
     # -- Embeddings -----------------------------------------------------------
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_dimension: int = 384

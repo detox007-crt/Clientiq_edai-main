@@ -43,6 +43,7 @@
   <nav class="sidebar">
     <a class="nav-item" href="dashboard.html">📊 Dashboard</a>
     <a class="nav-item" href="chat.html">🤖 AI Assistant</a>
+    <a class="nav-item" href="email_assistant.html">📧 Email Assistant</a>
     <a class="nav-item active" href="client.html">🏢 Clients</a>
     <a class="nav-item" href="analytics.html">📈 Analytics</a>
     <a class="nav-item" href="knowledge_graph.html">🕸 Knowledge Graph</a>
@@ -188,15 +189,16 @@
       <!-- Contacts Tab -->
       <div class="tab-content" id="tab-contacts">
         <table class="data-table">
-          <thead><tr><th>Name</th><th>Title</th><th>Department</th><th>Email</th><th>Sentiment</th></tr></thead>
+          <thead><tr><th>Name</th><th>Title</th><th>Department</th><th>Email</th><th>Sentiment</th><th>Action</th></tr></thead>
           <tbody>${contacts.map(ct => `
             <tr>
               <td style="font-weight:500">${ct.first_name} ${ct.last_name} ${ct.is_primary ? '<span class="badge badge-blue" style="font-size:.7rem">Primary</span>' : ''}</td>
               <td>${ct.job_title||'—'}</td>
               <td>${ct.department||'—'}</td>
-              <td class="font-mono text-sm">${ct.email}</td>
+              <td class="font-mono text-sm">${Auth.can('read_emails') ? `<a href="mailto:${encodeURIComponent(ct.email)}">${escapeMeetingText(ct.email)}</a>` : 'Restricted'}</td>
               <td>${sentimentBadge(null, ct.sentiment_score)}</td>
-            </tr>`).join('')||'<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--text-muted)">No contacts</td></tr>'}
+              <td>${Auth.can('read_emails') ? `<a class="btn btn-secondary btn-sm" href="email_assistant.html?company_id=${encodeURIComponent(c.id)}&contact_id=${encodeURIComponent(ct.id)}">Draft email</a>` : 'Restricted'}</td>
+            </tr>`).join('')||'<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-muted)">No contacts</td></tr>'}
           </tbody>
         </table>
       </div>

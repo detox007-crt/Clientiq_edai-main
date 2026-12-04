@@ -67,9 +67,17 @@ async def get_contacts(
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(select(Contact).where(Contact.company_id == company_id))
-    contacts = [c.to_dict() for c in result.scalars().all()]
-    if not permissions_for_role(await role_name_for_user(db, current_user))["read_pii"]:
-        contacts = redact_pii(contacts)
+    records = result.scalars().all()
+    permissions = permissions_for_role(await role_name_for_user(db, current_user))
+    contacts = []
+    for contact in records:
+        data = contact.to_dict()
+        if not permissions["read_pii"]:
+            data = redact_pii(data)
+        # Roles allowed to read CRM emails need recipient addresses for approved drafts.
+        if permissions["read_emails"]:
+            data["email"] = contact.email
+        contacts.append(data)
     return contacts
 
 

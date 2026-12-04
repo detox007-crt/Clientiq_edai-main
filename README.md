@@ -9,7 +9,8 @@ ClientIQ is a CRM and customer-success application that combines account data, c
 - Route questions through a LangGraph workflow with compliance, SQL, retrieval, analytics, sentiment, churn-risk, recommendations, knowledge-graph, and citation agents as needed.
 - Search indexed communications and contract text using BGE embeddings, Pinecone similarity search, and BM25 reranking.
 - View account health, revenue, churn risk, sentiment, and relationship graph data.
-- Use the meeting-intelligence, email-draft, and voice assistant endpoints.
+- Generate customer-aware email drafts and send them through configured SMTP after reviewing and confirming the recipient.
+- Use the meeting-intelligence and voice assistant endpoints.
 - Manage users, roles, CRM records, and audit history through the admin interface.
 
 The repository includes synthetic data generators for local demos. The generated records are sample data, not real customer data.
@@ -64,6 +65,7 @@ The supervisor selects agents based on the request. A query does not need to run
 - Docker with the Docker Compose plugin, for the included TiDB and API containers.
 - A Groq API key for LLM-powered assistant and response-generation features.
 - A Pinecone API key for document indexing and retrieval.
+- SMTP settings from an email provider if you want ClientIQ to send approved drafts.
 - Python 3.10 or newer if running the backend directly on your machine.
 
 The API can start while external services are unavailable, but its health endpoint reports a degraded state and features that depend on those services will not work. The embedding model is downloaded on first use, so the first indexing or retrieval run needs network access.
@@ -76,7 +78,7 @@ Run these commands from the repository root. Copy the example environment file, 
 Copy-Item .env.example .env
 ```
 
-On macOS or Linux, use `cp .env.example .env` instead. Edit `.env` and set at least `APP_SECRET_KEY` to a private local value. Set `GROQ_API_KEY` and `PINECONE_API_KEY` for AI generation and document search.
+On macOS or Linux, use `cp .env.example .env` instead. Edit `.env` and set at least `APP_SECRET_KEY` to a private local value. Set `GROQ_API_KEY` and `PINECONE_API_KEY` for AI generation and document search. To send email from ClientIQ, also set the `SMTP_*` values supplied by your email provider.
 
 Start TiDB and initialize its schema before starting the API:
 
@@ -159,6 +161,7 @@ Protected routes use a bearer token returned by `POST /api/auth/login`. The comp
 | `GET` | `/api/admin/audit-logs` | Read audit history, subject to permissions |
 | `POST` | `/api/assistants/meeting-intelligence` | Analyze meeting information |
 | `POST` | `/api/assistants/email-draft` | Draft an email |
+| `POST` | `/api/assistants/email-send` | Send a reviewed email through configured SMTP |
 | `POST` | `/api/assistants/voice` | Use the voice assistant endpoint |
 | `GET` | `/api/health` | Check database and LLM connectivity |
 
@@ -195,8 +198,10 @@ Configuration is loaded from environment variables and `.env`. The available var
 | `APP_SECRET_KEY` | Signing authentication tokens |
 | `TIDB_HOST`, `TIDB_PORT`, `TIDB_USER`, `TIDB_PASSWORD`, `TIDB_DATABASE` | Database connection |
 | `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_BASE_URL` | Hosted language model |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` | Outbound email server |
+| `SMTP_FROM_EMAIL`, `SMTP_FROM_NAME`, `SMTP_USE_SSL`, `SMTP_USE_STARTTLS` | Email sender and TLS settings |
 | `PINECONE_API_KEY`, `PINECONE_INDEX_NAME` | Vector index and document retrieval |
 | `EMBEDDING_MODEL`, `EMBEDDING_DIMENSION` | Local text embeddings |
 | `CHUNK_SIZE`, `CHUNK_OVERLAP`, `TOP_K_RESULTS` | Retrieval behavior |
 
-For local TiDB, the example uses `localhost:4000`. Docker Compose configures the API container to connect to the `tidb` service on the Compose network.
+Email delivery is disabled until SMTP host and sender settings are configured. The assistant requires a reviewed draft and a final confirmation before calling the mail server. For local TiDB, the example uses `localhost:4000`. Docker Compose configures the API container to connect to the `tidb` service on the Compose network.

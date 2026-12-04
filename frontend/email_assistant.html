@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClientIQ — Email Assistant</title>
+  <link rel="stylesheet" href="static/style.css" />
+  <style>
+    .email-page { --sidebar-w:240px; }
+    .email-layout { display:grid; grid-template-columns:minmax(280px, 380px) minmax(0, 1fr); gap:20px; align-items:start; }
+    .email-form { display:grid; gap:14px; }
+    .email-options { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .email-output { min-height:300px; resize:vertical; white-space:pre-wrap; line-height:1.65; }
+    .email-status { color:var(--text-secondary); font-size:.8rem; }
+    .email-history-item { padding:12px 0; border-bottom:1px solid var(--border); }
+    .email-history-item:last-child { border-bottom:0; }
+    .email-history-item button { width:100%; padding:0; text-align:left; color:var(--text-primary); background:transparent; }
+    .email-history-item button:hover .email-history-subject { color:var(--accent-blue); }
+    .email-history-subject { display:block; font-size:.85rem; font-weight:600; }
+    .email-history-meta { display:block; margin-top:3px; color:var(--text-secondary); font-size:.75rem; }
+    .email-output-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    @media(max-width:900px) { .email-layout { grid-template-columns:1fr; } }
+    @media(max-width:520px) { .email-options { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+<div class="app-shell email-page">
+  <header class="topbar">
+    <div class="brand"><div class="brand-icon">IQ</div>Client<span>IQ</span></div>
+    <div style="font-size:.875rem;color:var(--text-secondary);margin-left:8px">/ Email Assistant</div>
+    <div class="topbar-spacer"></div>
+    <div class="topbar-avatar" data-user-initials="AU"></div>
+  </header>
+
+  <nav class="sidebar">
+    <a class="nav-item" href="dashboard.html">📊 Dashboard</a>
+    <a class="nav-item" href="chat.html">🤖 AI Assistant</a>
+    <a class="nav-item" href="email_assistant.html">📧 Email Assistant</a>
+    <a class="nav-item" href="client.html">🏢 Clients</a>
+    <a class="nav-item" href="analytics.html">📈 Analytics</a>
+    <a class="nav-item" href="knowledge_graph.html">🕸 Knowledge Graph</a>
+    <a class="nav-item" href="admin.html">🛡 Admin Panel</a>
+  </nav>
+
+  <main class="main-content">
+    <div class="page-title">AI Email Assistant</div>
+    <div class="page-subtitle">Choose a client contact, create a draft, review it, and send it when it is ready.</div>
+
+    <div class="email-layout">
+      <section class="card">
+        <div class="card-title" style="margin-bottom:14px">Draft details</div>
+        <form class="email-form" id="email-form">
+          <div class="form-group">
+            <label class="form-label" for="email-company">Client</label>
+            <select class="form-input" id="email-company">
+              <option value="">No client selected</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="email-contact">Client contact</label>
+            <select class="form-input" id="email-contact" disabled>
+              <option value="">Choose a client first</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="email-to">To email address</label>
+            <input class="form-input" id="email-to" type="email" maxlength="254" autocomplete="email" placeholder="Select a contact or enter an address" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="email-recipient">Recipient name</label>
+            <input class="form-input" id="email-recipient" maxlength="200" placeholder="Optional" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="email-type">Email type</label>
+            <select class="form-input" id="email-type">
+              <option value="follow_up">Follow-up</option>
+              <option value="renewal">Renewal</option>
+              <option value="sales">Sales</option>
+              <option value="support">Support response</option>
+              <option value="meeting_follow_up">Meeting follow-up</option>
+            </select>
+          </div>
+          <div class="email-options">
+            <div class="form-group">
+              <label class="form-label" for="email-tone">Tone</label>
+              <select class="form-input" id="email-tone">
+                <option value="professional">Professional</option>
+                <option value="friendly">Friendly</option>
+                <option value="concise">Concise</option>
+                <option value="empathetic">Empathetic</option>
+                <option value="confident">Confident</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="email-length">Length</label>
+              <select class="form-input" id="email-length">
+                <option value="short">Short</option>
+                <option value="medium" selected>Medium</option>
+                <option value="long">Long</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="email-purpose">Goal or key points</label>
+            <textarea class="form-input" id="email-purpose" rows="3" maxlength="500" placeholder="What should this email accomplish? (optional)"></textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="email-context">Extra context</label>
+            <textarea class="form-input" id="email-context" rows="3" maxlength="3000" placeholder="Add any details the assistant should use (optional)"></textarea>
+          </div>
+          <label class="text-sm" style="display:flex;align-items:center;gap:8px;color:var(--text-secondary)">
+            <input id="email-use-context" type="checkbox" checked /> Use recent CRM activity when available
+          </label>
+          <button class="btn btn-primary" id="email-generate" type="submit">Generate draft</button>
+        </form>
+      </section>
+
+      <div style="display:grid;gap:20px;min-width:0">
+        <section class="card">
+          <div class="card-header" style="margin-bottom:12px">
+            <div>
+              <div class="card-title">Review draft</div>
+              <div class="card-subtitle">Edit the subject or message before approving.</div>
+            </div>
+            <span class="badge badge-gray" id="email-review-status">No draft</span>
+          </div>
+          <div class="form-group" style="margin-bottom:12px">
+            <label class="form-label" for="email-subject">Subject</label>
+            <input class="form-input" id="email-subject" placeholder="Generated subject" disabled />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="email-body">Message</label>
+            <textarea class="form-input email-output" id="email-body" placeholder="Your email draft will appear here." disabled></textarea>
+          </div>
+          <div class="email-output-actions" style="margin-top:14px">
+            <button class="btn btn-secondary" id="email-approve" type="button" disabled>Mark reviewed</button>
+            <button class="btn btn-primary" id="email-copy" type="button" disabled>Copy approved draft</button>
+            <button class="btn btn-primary" id="email-send" type="button" disabled>Send email</button>
+            <span class="email-status" id="email-context-sources"></span>
+          </div>
+          <p class="text-sm text-muted" style="margin-top:12px">Sending requires your review and a final confirmation. SMTP must be configured on the server.</p>
+        </section>
+
+        <section class="card">
+          <div class="card-header" style="margin-bottom:8px">
+            <div>
+              <div class="card-title">Email history</div>
+              <div class="card-subtitle">Drafts and sent emails saved in this browser.</div>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="email-clear-history" type="button">Clear</button>
+          </div>
+          <div id="email-history"><div class="text-sm text-muted">Your drafts will appear here.</div></div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="static/api.js"></script>
+<script src="static/auth.js"></script>
+<script src="static/components.js"></script>
+<script>
+  Auth.requireAuth();
+  Auth.populateUserUI();
+
+  const EMAIL_HISTORY_KEY = 'clientiq-email-draft-history';
+  let currentDraftId = null;
+  let currentDraftCompanyId = null;
+  let currentDraftContactId = null;
+  let selectedContactId = null;
+  const companySelect = document.getElementById('email-company');
+  const contactSelect = document.getElementById('email-contact');
+  const toEmailInput = document.getElementById('email-to');
+  const form = document.getElementById('email-form');
+  const generateButton = document.getElementById('email-generate');
+  const subjectInput = document.getElementById('email-subject');
+  const bodyInput = document.getElementById('email-body');
+  const approveButton = document.getElementById('email-approve');
+  const copyButton = document.getElementById('email-copy');
+  const sendButton = document.getElementById('email-send');
+  const emailAssistantAPI = {
+    draft: body => apiFetch('/assistants/email-draft', { method: 'POST', body: JSON.stringify(body) }),
+    send: body => apiFetch('/assistants/email-send', { method: 'POST', body: JSON.stringify(body) }),
+  };
+
+  if (!Auth.can('read_emails')) {
+    toEmailInput.disabled = true;
+    toEmailInput.placeholder = 'Your role cannot access client email addresses';
+  }
+
+  function readHistory() {
+    try { return JSON.parse(localStorage.getItem(EMAIL_HISTORY_KEY) || '[]'); }
+    catch (_) { return []; }
+  }
+
+  function saveHistory(history) {
+    try { localStorage.setItem(EMAIL_HISTORY_KEY, JSON.stringify(history.slice(0, 12))); }
+    catch (_) { Toast.error('Could not save email history in this browser.'); }
+  }
+
+  function renderHistory() {
+    const target = document.getElementById('email-history');
+    const history = readHistory();
+    target.replaceChildren();
+    if (!history.length) {
+      target.innerHTML = '<div class="text-sm text-muted">Your drafts will appear here.</div>';
+      return;
+    }
+    history.forEach(draft => {
+      const row = document.createElement('div');
+      row.className = 'email-history-item';
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.draftId = draft.id;
+      const title = document.createElement('span');
+      title.className = 'email-history-subject';
+      title.textContent = draft.subject || 'Untitled draft';
+      const meta = document.createElement('span');
+      meta.className = 'email-history-meta';
+      meta.textContent = `${draft.company || 'No client'} · ${draft.toEmail || 'No recipient'} · ${draft.status} · ${new Date(draft.createdAt).toLocaleString()}`;
+      button.append(title, meta);
+      row.append(button);
+      target.append(row);
+    });
+  }
+
+  async function loadCompanies() {
+    try {
+      const companies = await ClientsAPI.list('', '', 200);
+      companies.forEach(company => {
+        const option = document.createElement('option');
+        option.value = company.id;
+        option.textContent = company.name;
+        companySelect.append(option);
+      });
+      const params = new URLSearchParams(window.location.search);
+      const requestedId = params.get('company_id');
+      const requestedName = params.get('company');
+      const match = companies.find(company => company.id === requestedId || company.name === requestedName);
+      if (match) {
+        companySelect.value = match.id;
+        await loadCompanyContacts(match.id, params.get('contact_id'));
+      }
+    } catch (_) {
+      companySelect.innerHTML = '<option value="">Client list unavailable</option>';
+    }
+  }
+
+  async function loadCompanyContacts(companyId, preferredContactId = null) {
+    selectedContactId = null;
+    contactSelect.innerHTML = '<option value="">Loading contacts…</option>';
+    contactSelect.disabled = true;
+    document.getElementById('email-recipient').value = '';
+    toEmailInput.value = '';
+    if (!companyId) {
+      contactSelect.innerHTML = '<option value="">Choose a client first</option>';
+      return;
+    }
+
+    try {
+      const contacts = await ClientsAPI.contacts(companyId);
+      const ordered = [...contacts].sort((a, b) => Number(Boolean(b.is_primary)) - Number(Boolean(a.is_primary)));
+      contactSelect.innerHTML = '<option value="">Select a contact</option>';
+      ordered.forEach(contact => {
+        const option = document.createElement('option');
+        option.value = contact.id;
+        option.dataset.email = contact.email === '[REDACTED]' ? '' : (contact.email || '');
+        option.dataset.name = `${contact.first_name || ''} ${contact.last_name || ''}`.trim();
+        option.textContent = `${option.dataset.name || 'Contact'}${contact.is_primary ? ' (Primary)' : ''} — ${option.dataset.email || 'Email unavailable'}`;
+        contactSelect.append(option);
+      });
+      contactSelect.disabled = !Auth.can('read_emails') || ordered.length === 0;
+      if (!Auth.can('read_emails')) {
+        toEmailInput.placeholder = 'Your role cannot access client email addresses';
+        toEmailInput.disabled = true;
+        return;
+      }
+      toEmailInput.disabled = false;
+      toEmailInput.placeholder = 'Select a contact or enter an address';
+      const preferred = ordered.find(contact => contact.id === preferredContactId)
+        || ordered.find(contact => contact.is_primary)
+        || ordered[0];
+      if (preferred) {
+        contactSelect.value = preferred.id;
+        applySelectedContact();
+      }
+    } catch (_) {
+      contactSelect.innerHTML = '<option value="">Could not load client contacts</option>';
+      contactSelect.disabled = true;
+    }
+  }
+
+  function applySelectedContact() {
+    const option = contactSelect.selectedOptions[0];
+    selectedContactId = option?.value || null;
+    if (!selectedContactId) {
+      document.getElementById('email-recipient').value = '';
+      toEmailInput.value = '';
+      requireReviewAgain();
+      return;
+    }
+    document.getElementById('email-recipient').value = option.dataset.name || '';
+    toEmailInput.value = option.dataset.email || '';
+    requireReviewAgain();
+  }
+
+  function requireReviewAgain() {
+    const status = document.getElementById('email-review-status');
+    if (status.textContent === 'Approved') {
+      status.textContent = 'Needs review';
+      status.className = 'badge badge-amber';
+      approveButton.textContent = 'Mark reviewed';
+      copyButton.disabled = true;
+    }
+    sendButton.disabled = true;
+    updateCurrentHistory('Needs review');
+  }
+
+  function setDraft(draft, updateHistory = true) {
+    currentDraftId = draft.id || crypto.randomUUID();
+    currentDraftCompanyId = draft.companyId || companySelect.value || null;
+    currentDraftContactId = draft.contactId || selectedContactId;
+    subjectInput.value = draft.subject || '';
+    bodyInput.value = draft.body || '';
+    const isSent = draft.status === 'Sent';
+    subjectInput.disabled = isSent;
+    bodyInput.disabled = isSent;
+    document.getElementById('email-review-status').textContent = isSent ? 'Sent' : draft.status === 'Approved' ? 'Approved' : 'Needs review';
+    document.getElementById('email-review-status').className = `badge ${isSent ? 'badge-green' : draft.status === 'Approved' ? 'badge-green' : 'badge-amber'}`;
+    document.getElementById('email-context-sources').textContent = draft.contextSources?.length
+      ? `Context: ${draft.contextSources.join(', ')}` : 'No CRM context used';
+    approveButton.disabled = isSent;
+    approveButton.textContent = draft.status === 'Approved' ? 'Reviewed' : 'Mark reviewed';
+    copyButton.disabled = draft.status !== 'Approved';
+    sendButton.disabled = draft.status !== 'Approved' || !toEmailInput.value.trim() || !toEmailInput.checkValidity();
+    if (updateHistory) {
+      const history = readHistory().filter(item => item.id !== currentDraftId);
+      history.unshift({
+        ...draft,
+        id: currentDraftId,
+        subject: subjectInput.value,
+        body: bodyInput.value,
+        toEmail: toEmailInput.value.trim(),
+        recipientName: document.getElementById('email-recipient').value.trim(),
+        companyId: currentDraftCompanyId,
+        contactId: currentDraftContactId,
+      });
+      saveHistory(history);
+      renderHistory();
+    }
+  }
+
+  contactSelect.addEventListener('change', applySelectedContact);
+  companySelect.addEventListener('change', async () => {
+    if (currentDraftId) clearCurrentDraft();
+    await loadCompanyContacts(companySelect.value);
+  });
+
+  toEmailInput.addEventListener('input', () => {
+    const selected = contactSelect.selectedOptions[0];
+    if (selectedContactId && toEmailInput.value.trim().toLowerCase() !== (selected?.dataset.email || '').toLowerCase()) {
+      selectedContactId = null;
+      contactSelect.value = '';
+    }
+    requireReviewAgain();
+  });
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    generateButton.disabled = true;
+    generateButton.textContent = 'Generating…';
+    try {
+      const result = await emailAssistantAPI.draft({
+        company_id: companySelect.value || null,
+        recipient: document.getElementById('email-recipient').value.trim(),
+        email_type: document.getElementById('email-type').value,
+        purpose: document.getElementById('email-purpose').value.trim(),
+        context: document.getElementById('email-context').value.trim(),
+        tone: document.getElementById('email-tone').value,
+        length: document.getElementById('email-length').value,
+        use_customer_context: document.getElementById('email-use-context').checked,
+      });
+      const selected = companySelect.selectedOptions[0];
+      setDraft({
+        id: crypto.randomUUID(),
+        subject: result.subject,
+        body: result.body,
+        company: selected?.value ? selected.textContent : '',
+        companyId: companySelect.value || null,
+        contactId: selectedContactId,
+        toEmail: toEmailInput.value.trim(),
+        recipientName: document.getElementById('email-recipient').value.trim(),
+        contextSources: result.context_sources || [],
+        status: 'Needs review',
+        createdAt: new Date().toISOString(),
+      });
+    } catch (error) {
+      if (error.name !== 'Error') Toast.error('Could not reach ClientIQ to generate the draft.');
+    } finally {
+      generateButton.disabled = false;
+      generateButton.textContent = 'Generate draft';
+    }
+  });
+
+  function updateCurrentHistory(status) {
+    if (!currentDraftId) return;
+    const history = readHistory();
+    const draft = history.find(item => item.id === currentDraftId);
+    if (!draft) return;
+    draft.subject = subjectInput.value.trim();
+    draft.body = bodyInput.value.trim();
+    draft.toEmail = toEmailInput.value.trim();
+    draft.recipientName = document.getElementById('email-recipient').value.trim();
+    draft.companyId = currentDraftCompanyId;
+    draft.contactId = selectedContactId;
+    draft.status = status;
+    saveHistory(history);
+    renderHistory();
+  }
+
+  approveButton.addEventListener('click', () => {
+    if (!subjectInput.value.trim() || !bodyInput.value.trim()) {
+      Toast.warning('Add a subject and message before marking this draft reviewed.');
+      return;
+    }
+    updateCurrentHistory('Approved');
+    document.getElementById('email-review-status').textContent = 'Approved';
+    document.getElementById('email-review-status').className = 'badge badge-green';
+    approveButton.textContent = 'Reviewed';
+    copyButton.disabled = false;
+    sendButton.disabled = !toEmailInput.value.trim() || !toEmailInput.checkValidity();
+    Toast.success('Draft marked reviewed.');
+  });
+
+  [subjectInput, bodyInput].forEach(input => input.addEventListener('input', () => {
+    const approved = document.getElementById('email-review-status').textContent === 'Approved';
+    if (approved) {
+      document.getElementById('email-review-status').textContent = 'Needs review';
+      document.getElementById('email-review-status').className = 'badge badge-amber';
+      approveButton.textContent = 'Mark reviewed';
+      copyButton.disabled = true;
+      sendButton.disabled = true;
+      updateCurrentHistory('Needs review');
+    } else {
+      updateCurrentHistory('Needs review');
+    }
+  }));
+
+  copyButton.addEventListener('click', async () => {
+    if (copyButton.disabled) return;
+    try {
+      await navigator.clipboard.writeText(`Subject: ${subjectInput.value.trim()}\n\n${bodyInput.value.trim()}`);
+      Toast.success('Approved draft copied.');
+    } catch (_) {
+      Toast.error('Clipboard access is unavailable in this browser.');
+    }
+  });
+
+  sendButton.addEventListener('click', async () => {
+    if (document.getElementById('email-review-status').textContent !== 'Approved') {
+      Toast.warning('Review and approve the draft before sending.');
+      return;
+    }
+    if (!toEmailInput.reportValidity()) return;
+    const recipient = toEmailInput.value.trim();
+    const confirmed = window.confirm(`Send this email to ${recipient}?\n\nSubject: ${subjectInput.value.trim()}`);
+    if (!confirmed) return;
+
+    sendButton.disabled = true;
+    sendButton.textContent = 'Sending…';
+    try {
+      await emailAssistantAPI.send({
+        to_email: recipient,
+        subject: subjectInput.value.trim(),
+        body: bodyInput.value.trim(),
+        company_id: currentDraftCompanyId,
+        contact_id: selectedContactId,
+        approved: true,
+      });
+      updateCurrentHistory('Sent');
+      document.getElementById('email-review-status').textContent = 'Sent';
+      document.getElementById('email-review-status').className = 'badge badge-green';
+      subjectInput.disabled = true;
+      bodyInput.disabled = true;
+      approveButton.disabled = true;
+      copyButton.disabled = true;
+      Toast.success(`Email accepted for delivery to ${recipient}.`);
+    } catch (error) {
+      sendButton.disabled = false;
+      if (error.name !== 'Error') Toast.error('Could not reach ClientIQ to send the email.');
+    } finally {
+      sendButton.textContent = 'Send email';
+    }
+  });
+
+  async function restoreHistoryDraft(draft) {
+    currentDraftId = null;
+    companySelect.value = draft.companyId || '';
+    await loadCompanyContacts(draft.companyId || '', draft.contactId || null);
+    document.getElementById('email-recipient').value = draft.recipientName || '';
+    toEmailInput.value = draft.toEmail || '';
+    const selectedOption = [...contactSelect.options].find(option => option.value === draft.contactId);
+    selectedContactId = selectedOption && selectedOption.dataset.email.toLowerCase() === toEmailInput.value.trim().toLowerCase()
+      ? draft.contactId : null;
+    if (!selectedContactId) contactSelect.value = '';
+    setDraft(draft, false);
+  }
+
+  function clearCurrentDraft() {
+    currentDraftId = null;
+    currentDraftCompanyId = null;
+    currentDraftContactId = null;
+    subjectInput.value = '';
+    bodyInput.value = '';
+    subjectInput.disabled = true;
+    bodyInput.disabled = true;
+    approveButton.disabled = true;
+    approveButton.textContent = 'Mark reviewed';
+    copyButton.disabled = true;
+    sendButton.disabled = true;
+    document.getElementById('email-review-status').textContent = 'No draft';
+    document.getElementById('email-review-status').className = 'badge badge-gray';
+    document.getElementById('email-context-sources').textContent = '';
+  }
+
+  document.getElementById('email-history').addEventListener('click', event => {
+    const button = event.target.closest('[data-draft-id]');
+    if (!button) return;
+    const draft = readHistory().find(item => item.id === button.dataset.draftId);
+    if (draft) restoreHistoryDraft(draft);
+  });
+
+  document.getElementById('email-clear-history').addEventListener('click', () => {
+    saveHistory([]);
+    renderHistory();
+    clearCurrentDraft();
+  });
+
+  renderHistory();
+  loadCompanies();
+</script>
+</body>
+</html>

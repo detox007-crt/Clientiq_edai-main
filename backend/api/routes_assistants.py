@@ -2,6 +2,8 @@
 
 import json
 import uuid
+import asyncio
+import smtplib
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import desc, select
@@ -9,12 +11,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Literal
 
 from backend.database.connection import get_db
-from backend.database.models import Company, Contract, Email, Meeting, Opportunity, Role, SupportTicket
+from backend.database.models import Company, Contact, Contract, Email, Meeting, Opportunity, Role, SupportTicket
 from backend.api.dependencies import require_permission
 from backend.api.routes_auth import get_current_user
 from backend.services.groq_client import GroqClient
+from backend.services.email_sender import SMTPConnectionClosed, send_email
 from backend.services.audit_service import audit_service
 from backend.services.permissions import permissions_for_role, redact_pii, role_name_for_user
+from backend.utils.config import settings
+from backend.utils.logger import logger
 
 router = APIRouter()
 
@@ -34,6 +39,19 @@ class EmailRequest(BaseModel):
     tone: Literal["professional", "friendly", "concise", "empathetic", "confident"] = "professional"
     length: Literal["short", "medium", "long"] = "medium"
     use_customer_context: bool = True
+
+
+class EmailSendRequest(BaseModel):
+    to_email: str = Field(
+        min_length=6,
+        max_length=254,
+        pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$",
+    )
+    subject: str = Field(min_length=1, max_length=300)
+    body: str = Field(min_length=1, max_length=20000)
+    company_id: str | None = None
+    contact_id: str | None = None
+    approved: bool = False
 
 
 @router.post("/meeting-intelligence")
@@ -294,6 +312,106 @@ Return only a JSON object with string keys \"subject\" and \"body\". Do not send
         raise
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Groq request failed: {exc}")
+
+
+@router.post("/email-send")
+async def email_send(
+    body: EmailSendRequest,
+    _user=Depends(require_permission("read_crm")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Send a draft only after the user explicitly approves it in the UI."""
+    if not body.approved:
+        raise HTTPException(status_code=400, detail="Review and approve the email before sending")
+
+    permissions = permissions_for_role(await role_name_for_user(db, _user))
+    if not permissions["read_emails"]:
+        raise HTTPException(status_code=403, detail="Your role cannot send client emails")
+
+    company = None
+    if body.company_id:
+        company = await db.get(Company, body.company_id)
+        if not company:
+            raise HTTPException(status_code=404, detail="Client not found")
+
+    contact = None
+    if body.contact_id:
+        if not body.company_id:
+            raise HTTPException(status_code=400, detail="A client is required for a selected contact")
+        result = await db.execute(
+            select(Contact).where(
+                Contact.id == body.contact_id,
+                Contact.company_id == body.company_id,
+            )
+        )
+        contact = result.scalar_one_or_none()
+        if not contact:
+            raise HTTPException(status_code=404, detail="Contact not found for this client")
+        if contact.email.strip().lower() != body.to_email.strip().lower():
+            raise HTTPException(status_code=400, detail="Recipient email does not match the selected contact")
+
+    if not settings.smtp_host or not settings.smtp_from_email:
+        raise HTTPException(
+            status_code=503,
+            detail="Email sending is not configured. Add SMTP settings to the server environment.",
+        )
+
+    subject = body.subject.strip()
+    message_body = body.body.strip()
+    if not subject or not message_body:
+        raise HTTPException(status_code=400, detail="Email subject and message cannot be empty")
+
+    details = {
+        "recipient": body.to_email,
+        "subject": subject[:300],
+        "company_id": company.id if company else None,
+        "contact_id": contact.id if contact else None,
+    }
+    try:
+        await asyncio.to_thread(send_email, body.to_email.strip(), subject, message_body)
+    except Exception as exc:
+        if isinstance(exc, smtplib.SMTPAuthenticationError):
+            send_error = "SMTP authentication failed. Check the provider username and password or app password."
+        elif isinstance(exc, smtplib.SMTPRecipientsRefused):
+            send_error = "The SMTP server rejected this recipient address."
+        elif isinstance(exc, smtplib.SMTPServerDisconnected):
+            phase = exc.phase if isinstance(exc, SMTPConnectionClosed) else "during delivery"
+            send_error = f"The SMTP server closed the connection {phase}. Check SMTP_HOST, SMTP_PORT, and SSL/STARTTLS settings."
+        elif isinstance(exc, (ConnectionError, TimeoutError, OSError)):
+            send_error = "Could not connect to the SMTP server. Check its host, port, and outbound network access."
+        elif isinstance(exc, ValueError):
+            send_error = str(exc)
+        else:
+            send_error = "Email could not be sent. Check the SMTP settings and recipient."
+        try:
+            await audit_service.log(
+                db,
+                _user.id,
+                "email_send_failed",
+                resource_type="companies" if company else None,
+                resource_id=company.id if company else None,
+                details={**details, "error_type": exc.__class__.__name__},
+                status="failure",
+            )
+        except Exception:
+            logger.exception("Could not write the email-send failure audit event")
+        logger.error("SMTP email delivery failed: {}", exc)
+        raise HTTPException(status_code=502, detail=send_error)
+
+    try:
+        await audit_service.log(
+            db,
+            _user.id,
+            "email_sent",
+            resource_type="companies" if company else None,
+            resource_id=company.id if company else None,
+            details=details,
+        )
+    except Exception:
+        # Do not report failure after SMTP accepted the message; the caller must not retry it.
+        logger.exception("Email was accepted by SMTP but its audit event could not be saved")
+
+    return {"sent": True, "recipient": body.to_email, "message": "Email accepted by the configured SMTP server"}
 
 
 @router.post("/voice")
