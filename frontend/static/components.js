@@ -193,13 +193,16 @@ function initNavigationPanel() {
 
   const WIDTH_KEY = 'clientiq-sidebar-width';
   const COLLAPSED_KEY = 'clientiq-sidebar-collapsed';
+  const SIDE_KEY = 'clientiq-sidebar-side';
   const mobileQuery = window.matchMedia('(max-width: 900px)');
   let width = 240;
   let collapsed = false;
+  let side = 'left';
   try {
     const storedWidth = Number(localStorage.getItem(WIDTH_KEY));
     if (Number.isFinite(storedWidth) && storedWidth > 0) width = storedWidth;
     collapsed = localStorage.getItem(COLLAPSED_KEY) === 'true';
+    side = localStorage.getItem(SIDE_KEY) === 'right' ? 'right' : 'left';
   } catch (_) {}
 
   if (!sidebar.id) sidebar.id = 'app-navigation';
@@ -209,6 +212,13 @@ function initNavigationPanel() {
   toggle.textContent = '☰';
   toggle.setAttribute('aria-controls', sidebar.id);
   topbar.insertBefore(toggle, topbar.firstChild);
+
+  const sideToggle = document.createElement('button');
+  sideToggle.type = 'button';
+  sideToggle.className = 'topbar-btn nav-side-toggle';
+  sideToggle.textContent = '⇄';
+  sideToggle.setAttribute('aria-pressed', 'false');
+  topbar.insertBefore(sideToggle, toggle.nextSibling);
 
   const handle = document.createElement('div');
   handle.className = 'sidebar-resize-handle';
@@ -226,6 +236,16 @@ function initNavigationPanel() {
 
   function save(key, value) {
     try { localStorage.setItem(key, String(value)); } catch (_) {}
+  }
+
+  function setSide(value, persist = false) {
+    side = value === 'right' ? 'right' : 'left';
+    shell.classList.toggle('sidebar-right', side === 'right');
+    const nextSide = side === 'left' ? 'right' : 'left';
+    sideToggle.setAttribute('aria-label', `Move navigation to the ${nextSide} side`);
+    sideToggle.setAttribute('title', `Move navigation to the ${nextSide} side`);
+    sideToggle.setAttribute('aria-pressed', String(side === 'right'));
+    if (persist) save(SIDE_KEY, side);
   }
 
   function setWidth(value, persist = false) {
@@ -255,8 +275,10 @@ function initNavigationPanel() {
     toggle.setAttribute('aria-expanded', String(isMobile ? sidebar.classList.contains('open') : !collapsed));
   }
 
+  setSide(side);
   setWidth(width);
   syncMode();
+  sideToggle.addEventListener('click', () => setSide(side === 'left' ? 'right' : 'left', true));
   toggle.addEventListener('click', () => {
     if (mobileQuery.matches) {
       const open = !sidebar.classList.contains('open');
@@ -288,7 +310,8 @@ function initNavigationPanel() {
   });
   handle.addEventListener('pointermove', event => {
     if (!resizing) return;
-    setWidth(event.clientX - shell.getBoundingClientRect().left);
+    const bounds = shell.getBoundingClientRect();
+    setWidth(side === 'right' ? bounds.right - event.clientX : event.clientX - bounds.left);
   });
   function finishResize() {
     if (!resizing) return;

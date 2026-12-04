@@ -78,6 +78,12 @@ input, textarea, select { font-family: var(--font-body); }
 .app-shell.sidebar-collapsed {
   grid-template-columns: 0 minmax(0, 1fr);
 }
+.app-shell.sidebar-right {
+  grid-template-columns: minmax(0, 1fr) var(--sidebar-w);
+}
+.app-shell.sidebar-collapsed.sidebar-right {
+  grid-template-columns: minmax(0, 1fr) 0;
+}
 .topbar {
   grid-column: 1 / -1;
   background: var(--bg-secondary);
@@ -111,6 +117,20 @@ input, textarea, select { font-family: var(--font-body); }
   opacity: 0;
   pointer-events: none;
 }
+.app-shell.sidebar-right .sidebar {
+  grid-column: 2;
+  grid-row: 2;
+  border-right: 0;
+  border-left: 1px solid var(--border);
+}
+.app-shell.sidebar-right .main-content,
+.app-shell.sidebar-right .assistant-workspace {
+  grid-column: 1;
+  grid-row: 2;
+}
+.app-shell.sidebar-collapsed.sidebar-right .sidebar {
+  border-left: 0;
+}
 .sidebar-resize-handle {
   position: absolute;
   z-index: 110;
@@ -120,6 +140,10 @@ input, textarea, select { font-family: var(--font-body); }
   width: 8px;
   cursor: col-resize;
   touch-action: none;
+}
+.app-shell.sidebar-right .sidebar-resize-handle {
+  right: auto;
+  left: -4px;
 }
 .sidebar-resize-handle::after {
   content: '';
@@ -146,6 +170,10 @@ input, textarea, select { font-family: var(--font-body); }
 body.sidebar-resizing {
   cursor: col-resize;
   user-select: none;
+}
+body.sidebar-resizing .app-shell,
+body.sidebar-resizing .sidebar {
+  transition: none;
 }
 .sidebar-backdrop {
   display: none;
@@ -577,6 +605,7 @@ body.sidebar-resizing {
     grid-template-columns: 1fr;
     grid-template-rows: var(--topbar-h) auto 1fr;
   }
+  .app-shell.sidebar-right { grid-template-columns: 1fr; }
   .app-shell.sidebar-collapsed { grid-template-columns: 1fr; }
   .sidebar {
     position: fixed;
@@ -589,12 +618,24 @@ body.sidebar-resizing {
     box-shadow: var(--shadow-lg);
   }
   .sidebar.open { transform: translateX(0); }
+  .app-shell.sidebar-right .sidebar {
+    left: auto;
+    right: 0;
+    border-right: 0;
+    border-left: 1px solid var(--border);
+    transform: translateX(105%);
+  }
+  .app-shell.sidebar-right .sidebar.open { transform: translateX(0); }
   .app-shell.sidebar-collapsed .sidebar {
     width: min(var(--sidebar-w), calc(100vw - 48px));
     padding: 16px 0;
     border-right: 1px solid var(--border);
     opacity: 1;
     pointer-events: auto;
+  }
+  .app-shell.sidebar-collapsed.sidebar-right .sidebar {
+    border-right: 0;
+    border-left: 1px solid var(--border);
   }
   .sidebar-resize-handle { right: -4px; }
   .sidebar-backdrop {
