@@ -1,0 +1,683 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClientIQ — AI Assistant</title>
+  <link rel="stylesheet" href="static/style.css" />
+  <style>
+    .assistant-page { --assistant-panel-width:320px; --assistant-panel-height:240px; height:100vh; height:100dvh; min-height:0!important; overflow:hidden; grid-template-rows:var(--topbar-h) minmax(0,1fr)!important; }
+    .assistant-page .sidebar { height:auto; min-height:0; }
+    .assistant-workspace { display:grid; grid-template-columns:minmax(0,1fr) 12px minmax(280px,var(--assistant-panel-width)); min-width:0; min-height:0; height:100%; overflow:hidden; }
+    .chat-main  { display:flex; flex-direction:column; height:100%; min-width:0; min-height:0; overflow:hidden; background:var(--bg-primary); }
+    .chat-msgs  { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-gutter:stable; padding:24px; display:flex; flex-direction:column; gap:16px; }
+    .assistant-splitter { position:relative; z-index:2; display:flex; align-items:center; justify-content:center; background:var(--bg-secondary); border-left:1px solid var(--border); border-right:1px solid var(--border); cursor:col-resize; touch-action:none; user-select:none; }
+    .assistant-splitter::after { content:''; width:3px; height:42px; border-radius:4px; background:var(--border-strong); transition:background .18s ease, box-shadow .18s ease; }
+    .assistant-splitter:hover::after,.assistant-splitter:focus-visible::after,.assistant-splitter.dragging::after { background:var(--accent-blue); box-shadow:0 0 0 4px var(--blue-bg); }
+    .assistant-splitter:focus-visible { outline:2px solid var(--accent-blue); outline-offset:-2px; }
+    .chat-input-row { padding:16px 24px; border-top:1px solid var(--border); background:var(--bg-secondary); }
+    .input-wrap { display:flex; gap:10px; align-items:flex-end; background:var(--bg-tertiary); border:1px solid var(--border-strong); border-radius:var(--radius-lg); padding:10px 14px; }
+    .input-wrap:focus-within { border-color:var(--accent-blue); }
+    #msg-input { flex:1; background:none; border:none; color:var(--text-primary); font-size:.9rem; resize:none; outline:none; min-height:24px; max-height:120px; font-family:var(--font-body); line-height:1.5; }
+    .send-btn { background:var(--accent-blue); border:none; color:white; width:36px;height:36px; border-radius:var(--radius-md); cursor:pointer; font-size:16px; flex-shrink:0; display:flex; align-items:center; justify-content:center; transition:var(--transition); }
+    .send-btn:hover { background:#1f6feb; }
+    .send-btn:disabled { opacity:.5; cursor:default; }
+    .voice-btn { background:var(--bg-elevated); border:1px solid var(--border-strong); color:var(--text-primary); width:36px;height:36px; border-radius:var(--radius-md); cursor:pointer; font-size:16px; flex-shrink:0; }
+    .voice-btn.recording { background:var(--accent-red); color:#fff; border-color:var(--accent-red); animation:voice-pulse 1s infinite; }
+    .voice-btn:disabled { opacity:.55; cursor:default; }
+    .voice-speak { display:block; margin-top:8px; padding:4px 8px; border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text-secondary); background:var(--bg-tertiary); cursor:pointer; font-size:.75rem; }
+    @keyframes voice-pulse { 50% { box-shadow:0 0 0 5px rgba(248,81,73,.2); } }
+    .voice-console { width:100%; position:relative; display:flex; flex-direction:column; align-items:center; padding:16px 14px 14px; margin-bottom:14px; overflow:hidden; border:1px solid rgba(88,166,255,.24); border-radius:16px; background:radial-gradient(ellipse at 50% 35%,rgba(31,111,235,.14),transparent 48%),linear-gradient(160deg,#111c2b,#0d1117 65%); box-shadow:0 12px 34px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.06); }
+    .voice-console[hidden] { display:none!important; }
+    .voice-console::before { content:''; position:absolute; inset:-1px; pointer-events:none; background:linear-gradient(120deg,transparent 15%,rgba(88,166,255,.06),transparent 80%); }
+    .voice-close { position:absolute; z-index:1; right:10px; top:8px; width:28px; height:28px; border-radius:50%; color:var(--text-secondary); background:rgba(255,255,255,.05); font-size:18px; }
+    .voice-eyebrow { color:#79c0ff; font-size:.7rem; font-weight:600; letter-spacing:.2em; text-transform:uppercase; }
+    .voice-orb { --orb-color:#388bfd; position:relative; width:82px; height:82px; margin:14px 0 10px; display:grid; place-items:center; border-radius:50%; background:radial-gradient(circle at 40% 35%,#b6e3ff 0,#58a6ff 9%,#1f6feb 34%,#10284e 67%,#0b1525 72%); box-shadow:0 0 24px rgba(56,139,253,.4),0 0 60px rgba(56,139,253,.15),inset 0 0 20px rgba(255,255,255,.25); transition:background .3s ease,box-shadow .3s ease; }
+    .voice-orb::before,.voice-orb::after { content:''; position:absolute; inset:-12px; border:1px solid rgba(88,166,255,.45); border-radius:50%; animation:orb-ring 3.2s ease-out infinite; }
+    .voice-orb::after { inset:-25px; opacity:.55; animation-delay:1.1s; }
+    .voice-orb.listening { --orb-color:#f85149; background:radial-gradient(circle at 40% 35%,#ffe1dc 0,#ff8f78 9%,#f85149 34%,#632923 67%,#211213 72%); box-shadow:0 0 32px rgba(248,81,73,.52),0 0 100px rgba(248,81,73,.2),inset 0 0 24px rgba(255,255,255,.2); animation:orb-breathe 1.2s ease-in-out infinite alternate; }
+    .voice-orb.processing { --orb-color:#d29922; background:radial-gradient(circle at 40% 35%,#fff0b3 0,#eac54f 10%,#d29922 35%,#624915 68%,#211b0e 73%); box-shadow:0 0 34px rgba(210,153,34,.48),0 0 95px rgba(210,153,34,.2); animation:orb-breathe .8s ease-in-out infinite alternate; }
+    .voice-orb.speaking { --orb-color:#1fa788; background:radial-gradient(circle at 40% 35%,#c6fff1 0,#5ce0bf 10%,#1fa788 35%,#124b45 68%,#0d1c1b 73%); box-shadow:0 0 34px rgba(31,167,136,.5),0 0 95px rgba(31,167,136,.22); animation:orb-breathe .48s ease-in-out infinite alternate; }
+    @keyframes orb-ring { 0%{transform:scale(.86);opacity:.7} 100%{transform:scale(1.18);opacity:0} }
+    @keyframes orb-breathe { to{transform:scale(1.055);filter:brightness(1.18)} }
+    .voice-equalizer { display:flex; align-items:center; justify-content:center; gap:4px; height:18px; margin-bottom:12px; }
+    .voice-equalizer i { width:3px; height:5px; border-radius:5px; background:var(--orb-color); opacity:.55; transition:height .2s ease; }
+    .voice-orb.listening ~ .voice-equalizer i,.voice-orb.speaking ~ .voice-equalizer i { animation:equalize .5s ease-in-out infinite alternate; opacity:1; }
+    .voice-equalizer i:nth-child(2n) { animation-delay:.12s!important; }.voice-equalizer i:nth-child(3n) { animation-delay:.25s!important; }
+    @keyframes equalize { to{height:20px} }
+    .voice-state { color:var(--text-primary); font-family:var(--font-heading); font-size:1.15rem; font-weight:600; letter-spacing:.08em; text-transform:uppercase; }
+    .voice-hint { max-width:360px; margin-top:6px; color:var(--text-secondary); font-size:.8rem; text-align:center; }
+    .voice-transcript { width:100%; max-height:90px; overflow:auto; overscroll-behavior:contain; margin:10px 0 12px; padding:9px 10px; border:1px solid var(--border); border-radius:10px; background:rgba(255,255,255,.035); color:var(--text-secondary); font-size:.76rem; line-height:1.5; text-align:left; white-space:pre-wrap; }
+    .voice-controls { display:flex; align-items:center; justify-content:center; gap:10px; margin-top:auto; }
+    .voice-control-btn { padding:9px 16px; border:1px solid rgba(88,166,255,.45); border-radius:999px; background:rgba(56,139,253,.15); color:#c6e4ff; font-size:.82rem; font-weight:600; }
+    .voice-control-btn:hover { background:rgba(56,139,253,.25); }
+    .voice-control-btn.secondary { border-color:var(--border); background:rgba(255,255,255,.04); color:var(--text-secondary); }
+    @media(max-width:850px) {
+      .assistant-page { grid-template-columns:1fr!important; }
+      .assistant-page .sidebar { display:none; }
+      .assistant-workspace { grid-template-columns:1fr!important; grid-template-rows:minmax(0,1fr) 12px minmax(180px,var(--assistant-panel-height)); }
+      .assistant-splitter { border:0; border-top:1px solid var(--border); border-bottom:1px solid var(--border); cursor:row-resize; }
+      .assistant-splitter::after { width:42px; height:3px; }
+      .sidebar-panel { display:block; min-height:0; max-height:none; border:0; padding:12px; }
+      .chat-msgs { padding:16px; }
+      .chat-input-row { padding:12px; }
+      .msg { max-width:94%; }
+    }
+    @media(max-width:480px) { .voice-console { padding:14px 12px 12px; } .voice-orb { width:72px;height:72px;margin:12px 0 8px; } }
+    .msg { max-width:80%; }
+    .msg.user { margin-left:auto; }
+    .msg-bubble { padding:12px 16px; border-radius:var(--radius-lg); font-size:.875rem; line-height:1.6; }
+    .msg.user .msg-bubble { background:var(--accent-blue); color:white; border-bottom-right-radius:4px; }
+    .msg.ai   .msg-bubble { background:var(--bg-secondary); border:1px solid var(--border); border-bottom-left-radius:4px; }
+    .msg-meta { font-size:.73rem; color:var(--text-muted); margin-top:4px; padding:0 4px; }
+    .msg.user .msg-meta { text-align:right; }
+    .response-table-wrap { width:100%; overflow-x:auto; margin:10px 0; border:1px solid var(--border); border-radius:var(--radius-sm); }
+    .response-table { width:100%; min-width:560px; border-collapse:collapse; font-size:.82rem; line-height:1.5; }
+    .response-table th, .response-table td { padding:9px 11px; border-right:1px solid var(--border); border-bottom:1px solid var(--border); text-align:left; vertical-align:top; overflow-wrap:anywhere; }
+    .response-table th { background:var(--bg-elevated); color:var(--text-primary); font-weight:600; }
+    .response-table td { color:var(--text-secondary); }
+    .response-table tr:last-child td { border-bottom:0; }
+    .response-table th:last-child, .response-table td:last-child { border-right:0; }
+    .thinking { display:flex; gap:6px; align-items:center; padding:12px 16px; background:var(--bg-secondary); border:1px solid var(--border); border-radius:var(--radius-lg); width:fit-content; }
+    .thinking span { width:7px;height:7px;border-radius:50%;background:var(--accent-blue);animation:bounce 1s infinite; }
+    .thinking span:nth-child(2) { animation-delay:.15s; }
+    .thinking span:nth-child(3) { animation-delay:.3s; }
+    @keyframes bounce { 0%,100%{transform:translateY(0);opacity:.4} 50%{transform:translateY(-5px);opacity:1} }
+    .sidebar-panel { background:linear-gradient(180deg,var(--bg-secondary),#11161d); border-left:1px solid var(--border); overflow-y:auto; overscroll-behavior:contain; scrollbar-gutter:stable; min-width:0; min-height:0; padding:14px; }
+    .panel-section { margin-bottom:12px; padding:12px; border:1px solid var(--border); border-radius:var(--radius-md); background:rgba(255,255,255,.018); }
+    .panel-title { font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.09em; color:var(--text-secondary); margin-bottom:9px; }
+    .suggestion-chip { display:inline-block; background:var(--bg-tertiary); border:1px solid var(--border); border-radius:20px; padding:5px 12px; font-size:.78rem; color:var(--text-secondary); cursor:pointer; margin:3px; transition:var(--transition); }
+    .suggestion-chip:hover { border-color:var(--accent-blue); color:var(--accent-blue); background:var(--blue-bg); }
+    .agent-pill { display:inline-flex; align-items:center; gap:4px; background:var(--bg-elevated); border-radius:20px; padding:3px 10px; font-size:.72rem; color:var(--text-secondary); margin:2px; }
+    .agent-pill.active { background:var(--blue-bg); color:var(--accent-blue); }
+    pre { background:var(--bg-tertiary); border-radius:var(--radius-sm); padding:10px 12px; font-family:var(--font-mono); font-size:.8rem; overflow-x:auto; margin:8px 0; }
+  </style>
+</head>
+<body>
+<div class="app-shell assistant-page" style="display:grid;grid-template-columns:var(--sidebar-w) 1fr">
+  <header class="topbar">
+    <div class="brand"><div class="brand-icon">IQ</div>Client<span>IQ</span></div>
+    <div style="font-size:.875rem;color:var(--text-secondary);margin-left:8px">/ AI Assistant</div>
+    <div class="topbar-spacer"></div>
+    <span class="badge badge-blue" id="session-badge">New Session</span>
+    <div class="topbar-avatar" data-user-initials="AU"></div>
+  </header>
+
+  <nav class="sidebar">
+    <a class="nav-item" href="dashboard.html">📊 Dashboard</a>
+    <a class="nav-item active" href="chat.html">🤖 AI Assistant</a>
+    <a class="nav-item" href="client.html">🏢 Clients</a>
+    <a class="nav-item" href="analytics.html">📈 Analytics</a>
+    <a class="nav-item" href="knowledge_graph.html">🕸 Knowledge Graph</a>
+    <a class="nav-item" href="admin.html">🛡 Admin Panel</a>
+  </nav>
+
+  <main class="assistant-workspace">
+    <!-- Chat area -->
+    <div class="chat-main" id="chat-main">
+      <div class="chat-msgs" id="chat-msgs">
+        <!-- Welcome message -->
+        <div class="msg ai">
+          <div class="msg-bubble">
+            <strong>Welcome to ClientIQ AI Assistant</strong> 👋<br><br>
+            I'm powered by 11 specialized agents working together. I can help you with:
+            <ul style="margin:8px 0 0 16px;line-height:2">
+              <li>📊 CRM analytics and client queries</li>
+              <li>🔍 Semantic document search</li>
+              <li>⚠️ Churn risk and predictions</li>
+              <li>💡 Next-best-action recommendations</li>
+              <li>😊 Sentiment analysis</li>
+              <li>🕸 Knowledge graph exploration</li>
+            </ul>
+          </div>
+          <div class="msg-meta">ClientIQ AI · Just now</div>
+        </div>
+      </div>
+
+      <div class="chat-input-row">
+        <div class="input-wrap">
+          <textarea id="msg-input" rows="1" placeholder="Ask anything about your clients… (Enter to send, Shift+Enter for newline)"></textarea>
+          <button class="voice-btn" id="voice-btn" type="button" onclick="toggleVoiceRecording()" aria-label="Start voice query" title="Ask by voice">🎙</button>
+          <button class="send-btn" id="send-btn" onclick="sendMessage()">➤</button>
+        </div>
+        <div id="voice-status" class="text-xs text-muted" role="status" aria-live="polite" style="min-height:16px;margin-top:5px"></div>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+          <span class="suggestion-chip" onclick="prefill('Which clients have the highest churn risk this quarter?')">⚠️ Churn risks</span>
+          <span class="suggestion-chip" onclick="prefill('Summarize recent sentiment across all accounts')">😊 Sentiment summary</span>
+          <span class="suggestion-chip" onclick="prefill('What are the top recommendations for at-risk clients?')">💡 Recommendations</span>
+          <span class="suggestion-chip" onclick="prefill('Show me revenue trends for enterprise accounts')">📈 Revenue trends</span>
+        </div>
+      </div>
+    </div>
+
+    <div
+      class="assistant-splitter"
+      id="assistant-splitter"
+      role="separator"
+      aria-label="Resize chat and assistant details panels"
+      aria-orientation="vertical"
+      aria-controls="chat-main sidebar-panel"
+      aria-valuemin="280"
+      aria-valuemax="520"
+      aria-valuenow="320"
+      tabindex="0"></div>
+
+    <!-- Right panel -->
+    <div class="sidebar-panel" id="sidebar-panel">
+      <section class="voice-console" id="voice-console" aria-label="Voice assistant">
+        <button class="voice-close" type="button" aria-label="Hide voice assistant" onclick="closeVoiceInterface()">×</button>
+        <div class="voice-eyebrow">ClientIQ · Voice</div>
+        <div class="voice-orb" id="voice-orb" aria-hidden="true"></div>
+        <div class="voice-equalizer" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="voice-state" id="voice-state" aria-live="polite">Ready when you are</div>
+        <div class="voice-hint" id="voice-hint">Ask about clients, meetings, revenue, or next steps.</div>
+        <div class="voice-transcript" id="voice-transcript">Your voice transcript and answer will appear here.</div>
+        <div class="voice-controls">
+          <button class="voice-control-btn" id="voice-start-btn" type="button" onclick="toggleVoiceRecording()">Start listening</button>
+        </div>
+      </section>
+      <div class="panel-section">
+        <div class="panel-title">Active Agents</div>
+        <div id="agent-pills">
+          <span class="agent-pill">Supervisor</span>
+          <span class="agent-pill">Compliance</span>
+          <span class="agent-pill">CRM SQL</span>
+          <span class="agent-pill">Retrieval</span>
+          <span class="agent-pill">Citation</span>
+          <span class="agent-pill">Memory</span>
+          <span class="agent-pill">Sentiment</span>
+          <span class="agent-pill">Analytics</span>
+          <span class="agent-pill">Risk</span>
+          <span class="agent-pill">Recommendation</span>
+          <span class="agent-pill">KG</span>
+        </div>
+      </div>
+      <div class="panel-section" id="citations-panel" style="display:none">
+        <div class="panel-title">Sources & Citations</div>
+        <div id="citations-list"></div>
+      </div>
+      <div class="panel-section" id="risk-panel" style="display:none">
+        <div class="panel-title">Risk Scores</div>
+        <div id="risk-list"></div>
+      </div>
+      <div class="panel-section" id="recs-panel" style="display:none">
+        <div class="panel-title">Recommendations</div>
+        <div id="recs-list"></div>
+      </div>
+      <div class="panel-section">
+        <div class="panel-title">Session Context</div>
+        <div style="font-size:.75rem;color:var(--text-muted)">
+          <div>Intent: <span id="last-intent" style="color:var(--accent-blue)">—</span></div>
+          <div>Confidence: <span id="last-confidence">—</span></div>
+          <div>Agents used: <span id="last-agents-count">0</span></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="static/api.js"></script>
+<script src="static/auth.js"></script>
+<script src="static/components.js"></script>
+<script>
+  Auth.requireAuth();
+  Auth.populateUserUI();
+
+  let sessionId = null;
+  let isLoading = false;
+  let voiceRecorder = null;
+  let voiceStream = null;
+  let voiceChunks = [];
+  let lastVoiceTranscript = '';
+  let lastVoiceAnswer = '';
+
+  // Pre-fill from URL params
+  const urlParams = new URLSearchParams(window.location.search);
+  if (urlParams.get('company')) {
+    document.getElementById('msg-input').value = `Tell me about "${urlParams.get('company')}" — risk level, sentiment, and recommendations`;
+  }
+  if (urlParams.get('intent') === 'risk_analysis') {
+    document.getElementById('msg-input').value = 'Which clients have the highest churn risk? Give me a detailed analysis with recommendations.';
+  }
+
+  function prefill(text) {
+    document.getElementById('msg-input').value = text;
+    document.getElementById('msg-input').focus();
+  }
+
+  function appendMsg(role, content, meta = '') {
+    const msgs = document.getElementById('chat-msgs');
+    const div = document.createElement('div');
+    div.className = `msg ${role}`;
+    div.innerHTML = `
+      <div class="msg-bubble">${content}</div>
+      <div class="msg-meta">${meta || (role === 'user' ? 'You' : 'ClientIQ AI')} · ${new Date().toLocaleTimeString()}</div>`;
+    msgs.appendChild(div);
+    msgs.scrollTop = msgs.scrollHeight;
+    return div;
+  }
+
+  function showThinking() {
+    const msgs = document.getElementById('chat-msgs');
+    const div = document.createElement('div');
+    div.className = 'msg ai';
+    div.id = 'thinking-indicator';
+    div.innerHTML = `<div class="thinking"><span></span><span></span><span></span><span class="text-sm text-muted" style="margin-left:4px">Agents processing…</span></div>`;
+    msgs.appendChild(div);
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+
+  function updateAgentPills(agents) {
+    const pills = document.querySelectorAll('.agent-pill');
+    pills.forEach(p => p.classList.remove('active'));
+    (agents || []).forEach(a => {
+      pills.forEach(p => { if (p.textContent.toLowerCase().includes(a.replace('_agent','').replace('_',' '))) p.classList.add('active'); });
+    });
+  }
+
+  async function sendMessage() {
+    const input = document.getElementById('msg-input');
+    const query = input.value.trim();
+    if (!query || isLoading) return;
+
+    isLoading = true;
+    document.getElementById('send-btn').disabled = true;
+    document.getElementById('voice-btn').disabled = true;
+    input.value = '';
+    input.style.height = 'auto';
+
+    appendMsg('user', query.replace(/\n/g, '<br>'));
+    showThinking();
+
+    try {
+      const data = await QueryAPI.execute(query, sessionId);
+      sessionId = data.session_id;
+      document.getElementById('session-badge').textContent = `Session: ${sessionId?.slice(0,8)}`;
+
+      const thinkEl = document.getElementById('thinking-indicator');
+      if (thinkEl) thinkEl.remove();
+
+      // Format response (handle markdown-like)
+      const html = formatAssistantResponse(data.response || 'I could not find an answer.');
+
+      const agentsMeta = `Agents: ${(data.agents_used || []).length} · Confidence: ${(data.confidence * 100).toFixed(0)}%`;
+      appendMsg('ai', html, agentsMeta);
+
+      // Update sidebar panels
+      updateAgentPills(data.agents_used);
+      document.getElementById('last-intent').textContent = data.intent || '—';
+      document.getElementById('last-confidence').textContent = ((data.confidence || 0) * 100).toFixed(0) + '%';
+      document.getElementById('last-agents-count').textContent = (data.agents_used || []).length;
+
+      if (data.citations?.length) {
+        document.getElementById('citations-panel').style.display = 'block';
+        document.getElementById('citations-list').innerHTML = data.citations.slice(0,4).map((c,i) => citationCard(c,i)).join('');
+      }
+      if (data.risk_scores?.length) {
+        document.getElementById('risk-panel').style.display = 'block';
+        document.getElementById('risk-list').innerHTML = data.risk_scores.slice(0,4).map(r => `
+          <div style="padding:8px 0;border-bottom:1px solid var(--border)">
+            <div style="font-weight:500;font-size:.83rem">${r.company_name}</div>
+            <div style="margin-top:4px">${churnRiskDisplay(r.churn_probability)}</div>
+          </div>`).join('');
+      }
+      if (data.recommendations?.length) {
+        document.getElementById('recs-panel').style.display = 'block';
+        document.getElementById('recs-list').innerHTML = data.recommendations.map(r => recommendationCard(r)).join('');
+      }
+    } catch(e) {
+      document.getElementById('thinking-indicator')?.remove();
+      appendMsg('ai', `<span style="color:var(--accent-red)">⚠️ Error: ${e.message}</span>`);
+    } finally {
+      isLoading = false;
+      document.getElementById('send-btn').disabled = false;
+      document.getElementById('voice-btn').disabled = false;
+      input.focus();
+    }
+  }
+
+  function setVoiceMode(mode, title, hint) {
+    const orb = document.getElementById('voice-orb');
+    const startButton = document.getElementById('voice-start-btn');
+    orb.classList.remove('listening', 'processing', 'speaking');
+    if (mode !== 'idle') orb.classList.add(mode);
+    document.getElementById('voice-state').textContent = title;
+    document.getElementById('voice-hint').textContent = hint;
+    startButton.textContent = mode === 'listening' ? 'Finish & ask' : mode === 'processing' ? 'Working…' : 'Ask another question';
+    startButton.disabled = mode === 'processing' || mode === 'speaking';
+    document.getElementById('voice-transcript').textContent = lastVoiceTranscript
+      ? `You: ${lastVoiceTranscript}${lastVoiceAnswer ? `\n\nClientIQ: ${lastVoiceAnswer}` : ''}`
+      : 'Your transcript and answer will appear here.';
+    document.getElementById('voice-status').textContent = title;
+  }
+
+  function openVoiceInterface() {
+    document.getElementById('voice-console').hidden = false;
+  }
+
+  function closeVoiceInterface() {
+    if (voiceRecorder?.state === 'recording') {
+      voiceRecorder.onstop = () => {
+        voiceChunks = [];
+        stopVoiceStream();
+        isLoading = false;
+        document.getElementById('send-btn').disabled = false;
+        document.getElementById('voice-btn').disabled = false;
+      };
+      voiceRecorder.stop();
+      document.getElementById('voice-btn').classList.remove('recording');
+    }
+    window.speechSynthesis?.cancel();
+    document.getElementById('voice-console').hidden = true;
+  }
+
+  async function toggleVoiceRecording() {
+    const button = document.getElementById('voice-btn');
+    openVoiceInterface();
+    if (voiceRecorder?.state === 'recording') {
+      setVoiceMode('processing', 'Preparing your answer', 'Transcribing your question and finding the right client information…');
+      button.disabled = true;
+      voiceRecorder.stop();
+      return;
+    }
+    if (isLoading) return;
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      setVoiceMode('idle', 'Voice unavailable', 'This browser does not support microphone recording. You can still type your question.');
+      return;
+    }
+    isLoading = true;
+    lastVoiceTranscript = '';
+    lastVoiceAnswer = '';
+    document.getElementById('send-btn').disabled = true;
+    try {
+      voiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']
+        .find(type => MediaRecorder.isTypeSupported(type));
+      voiceRecorder = mimeType ? new MediaRecorder(voiceStream, { mimeType }) : new MediaRecorder(voiceStream);
+      voiceChunks = [];
+      voiceRecorder.ondataavailable = event => { if (event.data.size) voiceChunks.push(event.data); };
+      voiceRecorder.onerror = () => {
+        setVoiceMode('idle', 'Recording failed', 'Please check your microphone and try again.');
+        stopVoiceStream();
+        isLoading = false;
+        document.getElementById('send-btn').disabled = false;
+      };
+      voiceRecorder.onstop = processVoiceRecording;
+      voiceRecorder.start();
+      button.classList.add('recording');
+      button.setAttribute('aria-label', 'Stop voice recording');
+      button.title = 'Stop recording';
+      setVoiceMode('listening', 'Listening', 'Speak naturally, then select “Finish & ask” when you are done.');
+    } catch (error) {
+      setVoiceMode('idle', error.name === 'NotAllowedError' ? 'Microphone permission denied' : 'Could not start microphone', 'Check your microphone settings, then try again.');
+      stopVoiceStream();
+      isLoading = false;
+      document.getElementById('send-btn').disabled = false;
+    }
+  }
+
+  async function processVoiceRecording() {
+    const button = document.getElementById('voice-btn');
+    const type = voiceRecorder?.mimeType || 'audio/webm';
+    const extension = type.includes('mp4') ? 'mp4' : type.includes('ogg') ? 'ogg' : 'webm';
+    const audio = new Blob(voiceChunks, { type });
+    button.classList.remove('recording');
+    button.setAttribute('aria-label', 'Start voice query');
+    button.title = 'Ask by voice';
+    stopVoiceStream();
+    if (!audio.size) {
+      setVoiceMode('idle', 'No audio recorded', 'Try again and speak after the listening animation starts.');
+      button.disabled = false;
+      isLoading = false;
+      document.getElementById('send-btn').disabled = false;
+      return;
+    }
+    isLoading = true;
+    document.getElementById('send-btn').disabled = true;
+    showThinking();
+    try {
+      const result = await VoiceAPI.ask(audio, `voice-query.${extension}`);
+      sessionId = result.session_id || sessionId;
+      if (sessionId) document.getElementById('session-badge').textContent = `Session: ${sessionId.slice(0, 8)}`;
+      lastVoiceTranscript = result.transcript || '';
+      if (lastVoiceTranscript) appendMsg('user', escapeVoiceText(lastVoiceTranscript), 'Voice query · transcript');
+      document.getElementById('thinking-indicator')?.remove();
+      const answer = String(result.response || 'I could not find an answer.').replace(/\*{1,3}/g, '');
+      lastVoiceAnswer = answer;
+      const answerMessage = appendMsg('ai', formatAssistantResponse(answer), 'ClientIQ Voice Assistant');
+      if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
+        const speakButton = document.createElement('button');
+        speakButton.type = 'button';
+        speakButton.className = 'voice-speak';
+        speakButton.textContent = '🔊 Listen to response';
+        speakButton.onclick = () => speakVoiceResponse(answer);
+        answerMessage.querySelector('.msg-bubble').appendChild(speakButton);
+      }
+      if (result.citations?.length) {
+        document.getElementById('citations-panel').style.display = 'block';
+        document.getElementById('citations-list').innerHTML = result.citations.slice(0, 4).map((citation, i) => citationCard(citation, i)).join('');
+      }
+      if (result.agents_used?.length) {
+        updateAgentPills(result.agents_used);
+        document.getElementById('last-intent').textContent = result.intent || '—';
+        document.getElementById('last-confidence').textContent = `${((result.confidence || 0) * 100).toFixed(0)}%`;
+        document.getElementById('last-agents-count').textContent = result.agents_used.length;
+      }
+      setVoiceMode('idle', 'Response ready', 'Your answer is ready. Ask another question or play the response aloud.');
+    } catch (error) {
+      document.getElementById('thinking-indicator')?.remove();
+      setVoiceMode('idle', 'Could not complete voice query', 'Please try again, or type your question in the chat.');
+    } finally {
+      isLoading = false;
+      button.disabled = false;
+      document.getElementById('send-btn').disabled = false;
+    }
+  }
+
+  function stopVoiceStream() {
+    voiceStream?.getTracks().forEach(track => track.stop());
+    voiceStream = null;
+  }
+
+  function speakVoiceResponse(text) {
+    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+    window.speechSynthesis.cancel();
+    openVoiceInterface();
+    setVoiceMode('speaking', 'Speaking', 'ClientIQ is reading the answer aloud.');
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.onend = () => setVoiceMode('idle', 'Response ready', 'Your answer is ready. Ask another question or play the response aloud.');
+    utterance.onerror = () => setVoiceMode('idle', 'Response ready', 'Audio playback stopped. You can try again or ask another question.');
+    window.speechSynthesis.speak(utterance);
+  }
+
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !document.getElementById('voice-console').hidden) closeVoiceInterface();
+  });
+
+  const assistantPage = document.querySelector('.assistant-page');
+  const assistantSplitter = document.getElementById('assistant-splitter');
+  const PANEL_WIDTH_KEY = 'clientiq-assistant-panel-width';
+  const PANEL_HEIGHT_KEY = 'clientiq-assistant-panel-height';
+  let panelWidth = readPanelSize(PANEL_WIDTH_KEY, 320);
+  let panelHeight = readPanelSize(PANEL_HEIGHT_KEY, 240);
+  let activeResize = null;
+
+  function readPanelSize(key, fallback) {
+    try {
+      const saved = Number(localStorage.getItem(key));
+      return Number.isFinite(saved) && saved > 0 ? saved : fallback;
+    } catch (error) {
+      console.warn('Unable to restore assistant panel size:', error);
+      return fallback;
+    }
+  }
+
+  function isStackedWorkspace() {
+    return window.matchMedia('(max-width: 850px)').matches;
+  }
+
+  function applyPanelSize(value, persist = false) {
+    const stacked = isStackedWorkspace();
+    const min = stacked ? 180 : 280;
+    const max = stacked
+      ? Math.max(min, Math.min(420, window.innerHeight - 220))
+      : Math.max(min, Math.min(520, window.innerWidth - document.querySelector('.sidebar').getBoundingClientRect().width - 372));
+    const size = Math.round(Math.max(min, Math.min(max, value)));
+
+    if (stacked) {
+      panelHeight = size;
+      assistantPage.style.setProperty('--assistant-panel-height', `${size}px`);
+    } else {
+      panelWidth = size;
+      assistantPage.style.setProperty('--assistant-panel-width', `${size}px`);
+    }
+
+    assistantSplitter.setAttribute('aria-orientation', stacked ? 'horizontal' : 'vertical');
+    assistantSplitter.setAttribute('aria-valuemin', String(min));
+    assistantSplitter.setAttribute('aria-valuemax', String(max));
+    assistantSplitter.setAttribute('aria-valuenow', String(size));
+    assistantSplitter.setAttribute(
+      'aria-valuetext',
+      `${stacked ? 'Assistant panel height' : 'Assistant panel width'} ${size} pixels`
+    );
+
+    if (persist) {
+      try {
+        localStorage.setItem(stacked ? PANEL_HEIGHT_KEY : PANEL_WIDTH_KEY, String(size));
+      } catch (error) {
+        console.warn('Unable to save assistant panel size:', error);
+      }
+    }
+  }
+
+  applyPanelSize(isStackedWorkspace() ? panelHeight : panelWidth);
+
+  assistantSplitter.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
+    activeResize = {
+      pointerId: event.pointerId,
+      startPosition: isStackedWorkspace() ? event.clientY : event.clientX,
+      startSize: isStackedWorkspace() ? panelHeight : panelWidth,
+      stacked: isStackedWorkspace(),
+    };
+    assistantSplitter.classList.add('dragging');
+    assistantSplitter.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  });
+
+  assistantSplitter.addEventListener('pointermove', event => {
+    if (!activeResize || activeResize.pointerId !== event.pointerId) return;
+    const position = activeResize.stacked ? event.clientY : event.clientX;
+    applyPanelSize(activeResize.startSize + activeResize.startPosition - position);
+  });
+
+  function finishPanelResize(event) {
+    if (!activeResize || (event && activeResize.pointerId !== event.pointerId)) return;
+    assistantSplitter.classList.remove('dragging');
+    activeResize = null;
+    applyPanelSize(isStackedWorkspace() ? panelHeight : panelWidth, true);
+  }
+
+  assistantSplitter.addEventListener('pointerup', finishPanelResize);
+  assistantSplitter.addEventListener('pointercancel', finishPanelResize);
+  assistantSplitter.addEventListener('lostpointercapture', finishPanelResize);
+
+  assistantSplitter.addEventListener('keydown', event => {
+    const stacked = isStackedWorkspace();
+    const increase = stacked ? event.key === 'ArrowUp' : event.key === 'ArrowLeft';
+    const decrease = stacked ? event.key === 'ArrowDown' : event.key === 'ArrowRight';
+    if (increase || decrease || event.key === 'Home' || event.key === 'End') {
+      event.preventDefault();
+      const current = stacked ? panelHeight : panelWidth;
+      const next = event.key === 'Home'
+        ? Number(assistantSplitter.getAttribute('aria-valuemin'))
+        : event.key === 'End'
+          ? Number(assistantSplitter.getAttribute('aria-valuemax'))
+          : current + (increase ? 16 : -16);
+      applyPanelSize(next, true);
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    applyPanelSize(isStackedWorkspace() ? panelHeight : panelWidth);
+  });
+
+  function formatAssistantResponse(value) {
+    const lines = escapeVoiceText(value).split(/\r?\n/);
+    const formatted = [];
+
+    for (let i = 0; i < lines.length;) {
+      if (i + 1 < lines.length && lines[i].includes('|') && isMarkdownTableDivider(lines[i + 1])) {
+        const headers = splitMarkdownTableRow(lines[i]);
+        const rows = [];
+        i += 2;
+        while (i < lines.length && lines[i].includes('|') && lines[i].trim()) {
+          rows.push(splitMarkdownTableRow(lines[i]));
+          i++;
+        }
+
+        const headerHtml = headers.map(cell => `<th>${formatInlineMarkdown(cell)}</th>`).join('');
+        const rowHtml = rows.map(row =>
+          `<tr>${headers.map((_, cellIndex) => `<td>${formatInlineMarkdown(row[cellIndex] || '')}</td>`).join('')}</tr>`
+        ).join('');
+        formatted.push(`<div class="response-table-wrap"><table class="response-table"><thead><tr>${headerHtml}</tr></thead><tbody>${rowHtml}</tbody></table></div>`);
+        continue;
+      }
+
+      formatted.push(formatInlineMarkdown(lines[i]));
+      i++;
+    }
+
+    return formatted.join('<br>');
+  }
+
+  function isMarkdownTableDivider(line) {
+    const cells = splitMarkdownTableRow(line);
+    return cells.length > 1 && cells.every(cell => /^:?-{3,}:?$/.test(cell.trim()));
+  }
+
+  function splitMarkdownTableRow(line) {
+    const trimmed = line.trim().replace(/^\|/, '').replace(/\|$/, '');
+    const cells = [];
+    let cell = '';
+    for (let i = 0; i < trimmed.length; i++) {
+      if (trimmed[i] === '\\' && trimmed[i + 1] === '|') {
+        cell += '|';
+        i++;
+      } else if (trimmed[i] === '|') {
+        cells.push(cell.trim());
+        cell = '';
+      } else {
+        cell += trimmed[i];
+      }
+    }
+    cells.push(cell.trim());
+    return cells;
+  }
+
+  function formatInlineMarkdown(value) {
+    return value
+      .replace(/\*{3}([\s\S]+?)\*{3}/g, '<strong><em>$1</em></strong>')
+      .replace(/\*{2}([\s\S]+?)\*{2}/g, '<strong>$1</strong>')
+      .replace(/\*([^*\n]+)\*/g, '<em>$1</em>')
+      .replace(/\*{1,3}/g, '')
+      .replace(/`([^`\n]+)`/g, '<code style="background:var(--bg-elevated);padding:1px 4px;border-radius:3px;font-family:var(--font-mono);font-size:.85em">$1</code>')
+      .replace(/^\s*[-•]\s+/gm, '• ')
+      .replace(/\n/g, '<br>');
+  }
+
+  function escapeVoiceText(value) {
+    return String(value).replace(/[&<>"']/g, char => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[char]);
+  }
+
+  // Textarea auto-resize + Enter key
+  const inp = document.getElementById('msg-input');
+  inp.addEventListener('input', () => { inp.style.height = 'auto'; inp.style.height = inp.scrollHeight + 'px'; });
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  });
+</script>
+</body>
+</html>
