@@ -58,7 +58,7 @@ The supervisor selects agents based on the request. A query does not need to run
 | Sentiment | VADER and TextBlob |
 | Knowledge graph | NetworkX with frontend graph visualization |
 | Frontend | HTML, CSS, JavaScript, Chart.js |
-| Sample data | Python generators using Faker and project templates |
+| Sample data | Python generators using Faker and project templates
 
 ## Requirements
 
